@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#071126">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none';">
-<meta name="description" content="送你一棵星光圣诞树。轻触屏幕，或张开手掌，再握拳把星光聚成圣诞树。">
+<meta name="description" content="送你一棵星光圣诞树。在镜头前横挥一下让星光散开，再挥一次聚成树。也能轻点屏幕切换。">
 <title>星愿圣诞 · 掌心里的圣诞树</title>
 <style>
 /*CSS*/
@@ -20,7 +20,7 @@
  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M4 8.4h3.4a1 1 0 0 0 1-1V4M20 8.4h-3.4a1 1 0 0 1-1-1V4M4 15.6h3.4a1 1 0 0 1 1 1V20M20 15.6h-3.4a1 1 0 0 0-1 1V20"/></symbol>
  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h8m5 0h5M3 17h4m5 0h9"/><circle cx="13.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7.8 13V4.9a1.45 1.45 0 1 1 2.9 0v5-6.61a1.47 1.47 0 0 1 2.94 0v6.5-5.5a1.42 1.42 0 1 1 2.84 0v6.5-3.83a1.43 1.43 0 1 1 2.86 0v8.1c0 4.3-2.54 6.78-6.57 6.78-3.5 0-5.2-1.9-6.77-4.37l-2.9-4.6c-1.14-1.8.95-3.31 2.35-1.94L7.8 13Z"/></symbol>
- <symbol id="i-fist" viewBox="0 0 24 24"><path d="M5 11V7a1.85 1.85 0 0 1 3.7 0v2.6V5.4a1.85 1.85 0 1 1 3.7 0V9 6a1.85 1.85 0 0 1 3.7 0v3.7V7.8a1.85 1.85 0 0 1 3.7 0v6.6q0 5.94-6.5 6.6H12q-5 .1-7.5-5.7L4 13q-.43-2.4 1.8-2.4H10c2.1 0 2.3 3 .2 3.5l-1.6.4"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 8v8m5-8v8"/></symbol>
  <symbol id="i-move" viewBox="0 0 24 24"><path d="M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5.55a1 1 0 0 1 1.5-.9l11 6.5a1 1 0 0 1 0 1.7l-11 6.5a1 1 0 0 1-1.5-.9Z" fill="currentColor" stroke="none"/></symbol>
  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.3" fill="currentColor" stroke="none"/></symbol>
@@ -81,21 +81,21 @@
 </section>
 <dialog id="guide" class="panel">
  <div class="bar"><h2>手势指南</h2><button id="closeGuide" class="iconbtn" aria-label="关闭指南"><svg class="icon"><use href="#i-close"/></svg></button></div>
- <p>开启摄像头后，先放下手，保持背景静止约一秒。然后在脸侧举起一只手，掌心朝向镜头。</p>
+ <p>开启手势控制后，把手放在镜头前，从预览画面的一侧横挥到另一侧。向左、向右都可以，手指并拢也能玩。</p>
  <div class="moves">
-   <div><svg class="icon"><use href="#i-hand"/></svg><b>张开五指</b><span>星光散开</span></div>
-   <div><svg class="icon"><use href="#i-fist"/></svg><b>握紧拳头</b><span>粒子成树</span></div>
-   <div><svg class="icon"><use href="#i-move"/></svg><b>左右移动</b><span>旋转树身</span></div>
+   <div><svg class="icon"><use href="#i-move"/></svg><b>横挥一下</b><span>星光散开</span></div>
+   <div><svg class="icon"><use href="#i-pause"/></svg><b>稍停片刻</b><span>等待提示</span></div>
+   <div><svg class="icon"><use href="#i-move"/></svg><b>再挥一下</b><span>聚成圣诞树</span></div>
  </div>
- <p>请让指尖和手腕都在画面内，张手时把手指分开。虚线圈表示正在确认手势。跟踪不稳时，放下手，点预览框内的重新校准按钮。</p>
+ <p>看到「横挥成树」或「横挥散开」就能再次挥手。放下手会保持当前效果。若没有反应，请拿稳设备，用半秒左右横挥过整个预览框。</p>
  <div class="keys">也可以点按画面或按空格切换聚散，左右拖动或按方向键旋转。</div>
  <div class="privacy"><svg class="icon"><use href="#i-lock"/></svg>画面仅在本机实时处理，不保存、不上传。</div>
  <button id="understood" class="primary">知道了</button>
 </dialog>
 <dialog id="share" class="panel"><div class="bar"><h2>分享这棵圣诞树</h2><button id="closeShare" class="iconbtn" aria-label="关闭分享"><svg class="icon"><use href="#i-close"/></svg></button></div><img id="qr" alt="星愿圣诞体验二维码" src="%%CODE%%"><p>微信扫一扫或长按识别二维码</p><button id="copy" class="primary">复制分享链接</button><a id="cardLink" href="./wechat.jpg" target="_blank" rel="noopener" hidden>打开微信贺卡</a><input id="link" aria-label="分享链接" readonly hidden value="%%URL%%"></dialog>
 <div id="preview" class="panel" hidden>
- <div class="view"><video id="feed" playsinline webkit-playsinline x5-playsinline muted autoplay></video><div id="ring" hidden></div></div>
- <div class="bar"><span id="camStatus" role="status">正在准备</span><button id="calib" aria-label="重新校准" title="放下手，重新校准" class="iconbtn"><svg class="icon"><use href="#i-reload"/></svg></button></div>
+ <div class="view"><video id="feed" playsinline webkit-playsinline x5-playsinline muted autoplay></video><div class="sweep" aria-hidden="true"><div class="rail"><svg><use href="#i-star"/></svg></div></div></div>
+ <div class="bar"><span id="camStatus" role="status">正在准备</span><button id="calib" aria-label="恢复树形并重置挥手识别" title="重置为圣诞树" class="iconbtn"><svg class="icon"><use href="#i-reload"/></svg></button></div>
 </div>
 <div id="notice" class="panel" role="status" hidden><span></span><button id="dismiss" aria-label="关闭提示" class="iconbtn"><svg class="icon"><use href="#i-close"/></svg></button></div>
 <script>

@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#071126">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none';">
-<meta name="description" content="送你一棵星光圣诞树。轻触屏幕，或张开手掌，再握拳把星光聚成圣诞树。">
+<meta name="description" content="送你一棵星光圣诞树。在镜头前横挥一下让星光散开，再挥一次聚成树。也能轻点屏幕切换。">
 <title>星愿圣诞 · 掌心里的圣诞树</title>
 <style>
 :root{color-scheme:dark;--gold:#ffe1a0;--line:#d8e8ff36;--edge:clamp(24px,4.3vw,90px);--top:clamp(24px,4.5vh,60px);--title:min(8.7vw,14.6vh);--hero:28%}
@@ -70,24 +70,35 @@ h2{margin:0;font-size:20px;font-weight:500;letter-spacing:.07em}
 label{display:grid;grid-template-columns:1fr auto;row-gap:10px;font-size:15px;margin-top:24px;color:#f7f8ffed}
 output{font-variant-numeric:tabular-nums;color:#c4cee2}
 input{width:100%;grid-column:1/-1;accent-color:var(--gold);cursor:pointer}
-#guide{width:min(440px,91vw);padding:26px 28px;max-height:88%;overflow:auto}
+#guide{width:min(440px,91vw);padding:24px clamp(16px,5vw,28px);max-height:88%;overflow:auto}
 #guide::backdrop{background:#00051591;backdrop-filter:blur(6px)}
 #closeGuide{margin:-7px -8px -7px 0}
 #guide p,.keys{font-size:15px;line-height:1.78;color:#dae1ef}
 .moves{display:flex;justify-content:space-around;padding:16px 0;background:#abcaff0b;border-radius:15px}
 .moves div{display:grid;justify-items:center;gap:5px}
 .moves .icon{width:32px;height:32px;color:var(--gold);stroke-width:1.32;margin-bottom:6px}
-.moves b{font-size:15px;font-weight:500}
+.moves b{font-size:clamp(13px,3.8vw,15px);font-weight:500}
 .moves span,.keys,.privacy{font-size:14px;color:#aebbd2}
 .privacy{margin:17px 0;gap:7px;font-size:13px;color:#ecd8b4}.privacy .icon{width:16px}
 #understood{height:46px;width:100%}
-#preview{bottom:calc(var(--top) + 52px);left:var(--edge);width:178px;padding:6px;border-radius:16px}
+#preview{bottom:calc(var(--top) + 52px);right:var(--edge);width:178px;padding:6px;border-radius:16px}
 .view{position:relative;overflow:hidden;border-radius:12px;margin:auto;background:black;
   aspect-ratio:var(--feed-ratio,1.33333);width:min(100%,calc(25vh * var(--feed-ratio,1.33333)))}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
-#ring{position:absolute;transform:translate(-50%,-50%);border:2px solid var(--gold);box-shadow:0 0 11px #fff4;aspect-ratio:1;border-radius:50%}
-#ring[data-state="pending"]{border-style:dashed;opacity:.76}
-#ring[data-state="open"]{border-color:#c0f9ff}
+.sweep{position:absolute;bottom:0;left:0;right:0;height:35px;background:linear-gradient(transparent,#041125ab);color:#fff1bd;pointer-events:none}
+.rail{position:absolute;bottom:12px;left:14%;right:14%;height:1px;background:#fff5d8a8;filter:drop-shadow(0 1px 3px #16213b)}
+.rail:before,.rail:after{content:'';position:absolute;top:-3px;width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0}
+.rail:before{left:0;transform:rotate(-135deg)}.rail:after{right:0;transform:rotate(45deg)}
+.rail svg{position:absolute;width:16px;height:16px;top:50%;left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 5px #ffb958)}
+#preview[data-phase="ready"] .rail svg{animation:sweepHint 2.5s ease-in-out infinite alternate}
+@keyframes sweepHint{0%,12%{left:11%}88%,100%{left:89%}}
+#preview[data-phase="moving"] .rail svg{left:var(--progress);transition:left 70ms linear}
+#preview[data-phase="moving"] .sweep{color:#9cf3ff}
+#preview[data-phase="hold"] .rail{color:#fff4cb;background:#fff6cd;box-shadow:0 0 10px #ffdc8e}
+#preview[data-phase="hold"] .rail svg{width:22px;height:22px}
+#preview[data-phase="hold"] #camStatus{color:var(--gold)}
+#preview[data-phase="steady"] .sweep,#preview[data-phase="waiting"] .sweep,#preview[data-phase="readying"] .sweep{opacity:.2}
+@media(prefers-reduced-motion:reduce){#preview[data-phase="ready"] .rail svg{animation:none}}
 #camStatus{white-space:nowrap}
 #preview .bar{margin:5px 0 -1px 6px;font-size:13px}
 #calib{width:26px;height:26px;color:var(--gold)}#calib .icon{width:17px}
@@ -126,7 +137,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transf
  #paletteName{display:none}
  #colors{gap:6px}.swatch{width:30px;height:30px}.swatch:after{width:19px;height:19px}
  .hint{gap:7px;letter-spacing:0;font-size:12px}.hint .icon{display:none}
- #preview{bottom:26%;left:3vw;width:125px;padding:4px}
+ #preview{bottom:26%;right:auto;left:3vw;width:125px;padding:4px}
  #preview .bar{font-size:12px;margin-left:3px}#calib{width:26px;height:28px}
  #notice{bottom:22%}
 }
@@ -137,7 +148,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transf
  #subtitle{margin:2vh 0 3vh;font-size:13px}
  .primary{height:38px;padding:0 14px}
  .actions{font-size:13px;gap:12px}.play{gap:6px}
- #preview{width:120px;left:auto;right:2vw}
+ #preview{width:124px;left:auto;right:2vw}#preview .bar{margin-left:2px;font-size:12px}
  .hero{top:49%}.hint .icon,#paletteName{display:none}
  .hint{font-size:12px;gap:7px}
 }
@@ -171,7 +182,7 @@ dialog:not([open]){display:none}
  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M4 8.4h3.4a1 1 0 0 0 1-1V4M20 8.4h-3.4a1 1 0 0 1-1-1V4M4 15.6h3.4a1 1 0 0 1 1 1V20M20 15.6h-3.4a1 1 0 0 0-1 1V20"/></symbol>
  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h8m5 0h5M3 17h4m5 0h9"/><circle cx="13.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7.8 13V4.9a1.45 1.45 0 1 1 2.9 0v5-6.61a1.47 1.47 0 0 1 2.94 0v6.5-5.5a1.42 1.42 0 1 1 2.84 0v6.5-3.83a1.43 1.43 0 1 1 2.86 0v8.1c0 4.3-2.54 6.78-6.57 6.78-3.5 0-5.2-1.9-6.77-4.37l-2.9-4.6c-1.14-1.8.95-3.31 2.35-1.94L7.8 13Z"/></symbol>
- <symbol id="i-fist" viewBox="0 0 24 24"><path d="M5 11V7a1.85 1.85 0 0 1 3.7 0v2.6V5.4a1.85 1.85 0 1 1 3.7 0V9 6a1.85 1.85 0 0 1 3.7 0v3.7V7.8a1.85 1.85 0 0 1 3.7 0v6.6q0 5.94-6.5 6.6H12q-5 .1-7.5-5.7L4 13q-.43-2.4 1.8-2.4H10c2.1 0 2.3 3 .2 3.5l-1.6.4"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 8v8m5-8v8"/></symbol>
  <symbol id="i-move" viewBox="0 0 24 24"><path d="M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5.55a1 1 0 0 1 1.5-.9l11 6.5a1 1 0 0 1 0 1.7l-11 6.5a1 1 0 0 1-1.5-.9Z" fill="currentColor" stroke="none"/></symbol>
  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.3" fill="currentColor" stroke="none"/></symbol>
@@ -232,21 +243,21 @@ dialog:not([open]){display:none}
 </section>
 <dialog id="guide" class="panel">
  <div class="bar"><h2>手势指南</h2><button id="closeGuide" class="iconbtn" aria-label="关闭指南"><svg class="icon"><use href="#i-close"/></svg></button></div>
- <p>开启摄像头后，先放下手，保持背景静止约一秒。然后在脸侧举起一只手，掌心朝向镜头。</p>
+ <p>开启手势控制后，把手放在镜头前，从预览画面的一侧横挥到另一侧。向左、向右都可以，手指并拢也能玩。</p>
  <div class="moves">
-   <div><svg class="icon"><use href="#i-hand"/></svg><b>张开五指</b><span>星光散开</span></div>
-   <div><svg class="icon"><use href="#i-fist"/></svg><b>握紧拳头</b><span>粒子成树</span></div>
-   <div><svg class="icon"><use href="#i-move"/></svg><b>左右移动</b><span>旋转树身</span></div>
+   <div><svg class="icon"><use href="#i-move"/></svg><b>横挥一下</b><span>星光散开</span></div>
+   <div><svg class="icon"><use href="#i-pause"/></svg><b>稍停片刻</b><span>等待提示</span></div>
+   <div><svg class="icon"><use href="#i-move"/></svg><b>再挥一下</b><span>聚成圣诞树</span></div>
  </div>
- <p>请让指尖和手腕都在画面内，张手时把手指分开。虚线圈表示正在确认手势。跟踪不稳时，放下手，点预览框内的重新校准按钮。</p>
+ <p>看到「横挥成树」或「横挥散开」就能再次挥手。放下手会保持当前效果。若没有反应，请拿稳设备，用半秒左右横挥过整个预览框。</p>
  <div class="keys">也可以点按画面或按空格切换聚散，左右拖动或按方向键旋转。</div>
  <div class="privacy"><svg class="icon"><use href="#i-lock"/></svg>画面仅在本机实时处理，不保存、不上传。</div>
  <button id="understood" class="primary">知道了</button>
 </dialog>
 <dialog id="share" class="panel"><div class="bar"><h2>分享这棵圣诞树</h2><button id="closeShare" class="iconbtn" aria-label="关闭分享"><svg class="icon"><use href="#i-close"/></svg></button></div><img id="qr" alt="星愿圣诞体验二维码" src="data:image/png;base64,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"><p>微信扫一扫或长按识别二维码</p><button id="copy" class="primary">复制分享链接</button><a id="cardLink" href="./wechat.jpg" target="_blank" rel="noopener" hidden>打开微信贺卡</a><input id="link" aria-label="分享链接" readonly hidden value="https://escape167velocity.github.io/starlight-christmas-tree/"></dialog>
 <div id="preview" class="panel" hidden>
- <div class="view"><video id="feed" playsinline webkit-playsinline x5-playsinline muted autoplay></video><div id="ring" hidden></div></div>
- <div class="bar"><span id="camStatus" role="status">正在准备</span><button id="calib" aria-label="重新校准" title="放下手，重新校准" class="iconbtn"><svg class="icon"><use href="#i-reload"/></svg></button></div>
+ <div class="view"><video id="feed" playsinline webkit-playsinline x5-playsinline muted autoplay></video><div class="sweep" aria-hidden="true"><div class="rail"><svg><use href="#i-star"/></svg></div></div></div>
+ <div class="bar"><span id="camStatus" role="status">正在准备</span><button id="calib" aria-label="恢复树形并重置挥手识别" title="重置为圣诞树" class="iconbtn"><svg class="icon"><use href="#i-reload"/></svg></button></div>
 </div>
 <div id="notice" class="panel" role="status" hidden><span></span><button id="dismiss" aria-label="关闭提示" class="iconbtn"><svg class="icon"><use href="#i-close"/></svg></button></div>
 <script>
@@ -765,325 +776,297 @@ function scenery(ctx,L,A,time,k,dx,zoom,snowAmount){
   ctx.globalAlpha=1;
 }
 
-/* Offline, single-hand silhouette tracker. Coordinates follow the original
-   video frame. Neither the frame buffer nor the background leaves this page. */
+/* A single horizontal swipe toggles the scene. The hidden analysis canvas
+   is independent of the mirrored preview. No face, skin or pose detection. */
 (() => {
   'use strict';
-  const clamp = v => Math.min(1, Math.max(0, v));
-  const warm = (r,g,b) => r > 31 && r >= g-2 && r-b > 5 && g >= b-19 &&
-    r-g < 98 && r-b < 147 && g-b < 83;
+  const W=96; // Positions are fractions of the frame. Displacements use this pixel width.
+  const limit=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 
-  // At each radius look for separate narrow strips. A forearm may extend
-  // sideways all the way to the frame edge, but it is one wide strip.
-  const N = 144, step = 2*Math.PI/N;
-  const vx = Float32Array.from({length:N}, (_,i)=> Math.sin(i*step));
-  const vy = Float32Array.from({length:N}, (_,i)=> -Math.cos(i*step));
-  const arc = (a,b) => Math.min(Math.abs(a-b), N-Math.abs(a-b));
-
-  function inspectHand(labels, id, w, h, px, py, r, ring, data) {
-    let prev = [], fingers = 0, arm = false, strongest = 0, pair = false;
-    function index(angle,radius){
-      const j=(Math.round(angle)+N*2)%N;
-      const x=Math.round(px+vx[j]*radius), y=Math.round(py+vy[j]*radius);
-      return x>=0 && x<w && y>=0 && y<h ? 4*(y*w+x) : -1;
-    }
-    function contrast(a,b){
-      if(a<0||b<0) return 0;
-      return Math.abs(data[a]-data[b])+Math.abs(data[a+1]-data[b+1])+Math.abs(data[a+2]-data[b+2]);
-    }
-    // Follow protrusions across adjacent rings, not just a single row of
-    // pixels. This rejects highlights and small gaps in a closed fist.
-    for(let layer=0; layer<11; layer++){
-      const reach = 1.23 + layer*.21, radius = r*reach;
-      let gap = -1, hits = 0;
-      for(let j=0; j<N; j++){
-        const x = Math.round(px+vx[j]*radius), y = Math.round(py+vy[j]*radius);
-        const on = x>=0 && x<w && y>=0 && y<h && labels[y*w+x]===id;
-        ring[j] = +on;
-        if(on) hits++;
-        else gap = j;
-      }
-      if(!hits) break;
-      if(gap<0){ prev=[]; continue; }
-      const strips = [];
-      for(let j=1; j<=N; ){
-        if(!ring[(gap+j)%N]) { j++; continue; }
-        const from = j;
-        while(j<N && ring[(gap+j)%N]) j++;
-        const width = (j-from)*step*reach;
-        const mid = (gap + (from+j-1)/2) % N;
-        if(reach>=2.46 && width>.81 && width<2.15 && vy[Math.floor(mid)]>-.32) arm=true;
-        if(width<.115 || width>.84 || width*r<1.1) continue;
-        let nearest = null, offset = Infinity;
-        for(const s of prev) {
-          const diff = arc(s.mid,mid)*step*reach;
-          if(!s.used && diff<.32 && diff<offset){nearest=s;offset=diff;}
-        }
-        if(nearest) nearest.used=true;
-        const center=index(mid,radius);
-        const left=index(gap+from-1,radius),right=index(gap+j,radius);
-        const edges=contrast(center,left)>42 && contrast(center,right)>42 ? 1 : 0;
-        strips.push({mid,run:(nearest?.run||0)+1,edges:(nearest?.edges||0)+edges});
-      }
-      // Long, distinct fingertips should share an arc on the same side of
-      // the palm. Never combine a thumb, a wrist and the opposite cheek.
-      if(reach>=1.65){
-        // A partly occluded fingertip may only separate at its very end.
-        // Accept two outer samples only alongside two longer distinct fingers.
-        const long = strips.filter(s=>s.run>=(r<8.5?2:3));
-        const tips = reach>=2.25 && long.filter(s=>s.edges>=2).length>=2 ?
-          strips.filter(s=>s.run>=3 || (s.run>=2 && s.edges>0)) : long;
-        if(reach>=2.07 && tips.filter(s=>s.run>=4 && s.edges>=2).length>=2) pair=true;
-        for(let start=0;start<tips.length;start++){
-          const anchor=tips[start];
-          let count=1,last=0,clear=+(anchor.edges>0);
-          for(let j=1;j<tips.length;j++){
-            const tip=tips[(start+j)%tips.length];
-            const da=(tip.mid-anchor.mid+N)%N;
-            if(da*step>2.42) break;
-            if((da-last)*step*reach>.33){count++;last=da;clear+=+(tip.edges>0);}
-          }
-          if(clear<2) continue;
-          fingers=Math.max(fingers,count);
-          if(count>=3) strongest=Math.max(strongest,reach);
-        }
-      }
-      prev=strips;
-    }
-    return {fingers,arm,strongest,pair};
+  // Ignore uniform changes in exposure and white balance. Estimate the change
+  // at a sparse grid so most samples are unaffected by a passing hand.
+  function bias(a,b,channel){
+    const samples=[];
+    for(let i=channel+80;i<a.length;i+=4*61) samples.push(a[i]-b[i]);
+    samples.sort((x,y)=>x-y);
+    return samples[samples.length>>1];
   }
 
-  // Align high-contrast background points so small camera shifts do not
-  // turn the edge of a stationary face into a false hand.
-  function sampleBackground(bg,w,h){
-    const points=[];
-    const stride = 4*w;
-    for(let y=2;y<h-2;y+=3){
-      for(let x=2;x<w-2;x+=3){
-        const j=(y*w+x)*4;
-        const contrast=Math.abs(bg[j+8]-bg[j-8])+Math.abs(bg[j+2*stride+1]-bg[j-2*stride+1]);
-        if(contrast>29)points.push(j);
-      }
+  // Compensate small handheld camera translations. Only accept an offset
+  // supported by edges spread across the image, never by the hand alone.
+  function align(prev,cur,w,h,light){
+    const edges=[];
+    for(let y=3;y<h-3;y+=4) for(let x=3;x<w-3;x+=4){
+      const p=(y*w+x)*4+1;
+      if(Math.abs(prev[p-8]-prev[p+8])+Math.abs(prev[p-8*w]-prev[p+8*w])>32)
+        edges.push(p);
     }
-    if(points.length<=240) return points;
-    return Array.from({length:240},(_,i)=>points[Math.floor(i*points.length/240)]);
-  }
-
-  function cameraOffset(points,bg,data,exposure,w){
-    if(points.length<10) return 0;
+    if(edges.length<15)return 0;
     let best=Infinity,dx=0,dy=0;
-    function probe(x,y){
-      let error=0;
-      const shift=(x+y*w)*4;
-      for(let i=0;i<points.length;i++){
-        const j=points[i],k=j+shift,u=(j>>2)%w+x;
-        if(k<0 || k>=data.length || u<0 || u>=w){error+=36;continue;}
-        const red=Math.abs(data[k]-bg[j]-exposure);
-        const green=Math.abs(data[k+1]-bg[j+1]-exposure);
-        error+=Math.min(36,(red+green)*.5);
+    function score(x,y){
+      const step=4*(y*w+x);
+      let sum=0;
+      for(let i=0;i<edges.length;i++){
+        const p=edges[i], q=p+step, u=(p>>2)%w+x;
+        if(q<0||q>=cur.length||u<0||u>=w)sum+=38;
+        else sum+=Math.min(38,Math.abs(cur[q]-prev[p]-light));
       }
-      error=error/points.length+.045*(Math.abs(x)+Math.abs(y));
-      if(error<best){best=error;dx=x;dy=y;}
+      sum=sum/edges.length+.1*(Math.abs(x)+Math.abs(y));
+      if(sum<best){best=sum;dx=x;dy=y;}
     }
-    probe(0,0);
-    const original=best;
-    if(original<3)return 0;
-    for(let y=-32;y<=32;y+=4) for(let x=-32;x<=32;x+=4) {
-      if((Math.abs(x)<=16 && Math.abs(y)<=16) || (x%8===0 && y%8===0)) probe(x,y);
+    score(0,0);
+    const base=best;
+    if(base<4)return 0;
+    for(let y=-6;y<=6;y+=2)for(let x=-8;x<=8;x+=2)score(x,y);
+    const a=dx,b=dy;
+    for(let y=b-1;y<=b+1;y++)for(let x=a-1;x<=a+1;x++)score(x,y);
+    if(best>base*.81||best>21)return 0;
+    let x1=w,x2=0,y1=h,y2=0,count=0;
+    const offset=dy*w+dx;
+    for(const p of edges){
+      const x=(p>>2)%w,y=(p>>2)/w|0;
+      if(x+dx<0 || x+dx>=w || y+dy<0 || y+dy>=h)continue;
+      const d=Math.abs(cur[p]-prev[p]-light);
+      if(d<13||Math.abs(cur[p+4*offset]-prev[p]-light)>d*.55)continue;
+      x1=Math.min(x1,x);x2=Math.max(x2,x);
+      y1=Math.min(y1,y);y2=Math.max(y2,y);count++;
     }
-    for(const delta of [4,2,1]){
-      const a=dx,b=dy;
-      for(let y=-delta;y<=delta;y+=delta)for(let x=-delta;x<=delta;x+=delta)probe(a+x,b+y);
+    // Require wider support for a large shift so a nearby palm against
+    // a plain wall is not subtracted as camera movement.
+    const minSpan=Math.abs(dx)<=3 && Math.abs(dy)<=3 ? .52 : .76;
+    return count>=8 && x2-x1>w*minSpan && y2-y1>h*.34 ? offset : 0;
+  }
+
+  // Match the colour edges that actually moved. Each row votes for a
+  // signed horizontal displacement. Background edges with no change give
+  // no vote. This measures a swipe even with a hand held at the start.
+  function drift(prev,cur,w,h,dr,dg,db,off){
+    const len=37, votes=new Float32Array(len*2+1);
+    const ax=new Int16Array(w),ar=new Int16Array(w),ag=new Int16Array(w),ab=new Int16Array(w);
+    let pa=0,pb=0;
+    function change(i){
+      const j=i-off*4;
+      return Math.abs(prev[j]-cur[i]+dr)+Math.abs(prev[j+1]-cur[i+1]+dg)+Math.abs(prev[j+2]-cur[i+2]+db);
     }
-    return best<original*.82 && best<22 ? (dx+dy*w) : 0;
+    const deltaY=Math.round(off/w),deltaX=off-deltaY*w;
+    for(let y=Math.max(3,deltaY+1);y<h-3+Math.min(deltaY,0);y+=2){
+      let n=0;
+      for(let x=1+Math.max(0,deltaX),p=4*(y*w+x);x<w-1+Math.min(0,deltaX);x++,p+=4){
+        const a=p-4,b=p+4;
+        const r=prev[b-off*4]-prev[a-off*4],g=prev[b+1-off*4]-prev[a+1-off*4],blue=prev[b+2-off*4]-prev[a+2-off*4];
+        const edge=Math.abs(r)+Math.abs(g)+Math.abs(blue);
+        if(edge<72)continue;
+        if(change(a)+change(b)<48)continue;
+        ax[n]=x;ar[n]=r;ag[n]=g;ab[n]=blue;n++;
+      }
+      pa+=n;
+      for(let x=1+Math.max(0,deltaX),p=4*(y*w+x);n>0&&x<w-1+Math.min(0,deltaX);x++,p+=4){
+        const a=p-4,b=p+4;
+        const r=cur[b]-cur[a],g=cur[b+1]-cur[a+1],blue=cur[b+2]-cur[a+2];
+        const edge=Math.abs(r)+Math.abs(g)+Math.abs(blue);
+        if(edge<72)continue;
+        if(change(a)+change(b)<48)continue;
+        pb++;
+        for(let i=0;i<n;i++){
+          const j=len+ax[i]-x;
+          if(j<0||j>=votes.length)continue;
+          const score=r*ar[i]+g*ag[i]+blue*ab[i];
+          if(score>1900)votes[j]+=Math.min(1,score/9200);
+        }
+      }
+    }
+    let peak=0,offset=0,second=0;
+    for(let k=1;k<votes.length-1;k++){
+      const strength=votes[k]+(votes[k-1]+votes[k+1])*.46;
+      if(strength>peak){peak=strength;offset=k-len;}
+    }
+    for(let k=1;k<votes.length-1;k++){
+      if(Math.abs(k-len-offset)<=2)continue;
+      second=Math.max(second,votes[k]+(votes[k-1]+votes[k+1])*.46);
+    }
+    return {velocity:offset,power:peak,confidence:(peak-second)/(Math.sqrt(pa*pb)+1),ratio:(peak-second)/(peak+1)};
+  }
+
+  function motion(prev,cur,w,h,cols){
+    const dr=bias(cur,prev,0),dg=bias(cur,prev,1),db=bias(cur,prev,2);
+    const off=align(prev,cur,w,h,dg);
+    const dy=Math.round(off/w), dx=off-dy*w;
+    if(Math.abs(dx)>5 || Math.abs(dy)>h*.075)return {unstable:true};
+    cols.fill(0);
+    const top=Math.max(Math.round(h*.04),dy);
+    const end=Math.min(Math.round(h*.93),h+dy);
+    const right=Math.min(w,w+dx);
+    // Project the temporal colour change onto spatial gradients to
+    // distinguish a lateral sweep from a hand being lifted or lowered.
+    let hx=0,hy=0,ha=0;
+    for(let y=top;y<end;y++){
+      for(let x=Math.max(0,dx);x<right;x++){
+        const i=(y*w+x)*4,j=i-4*off;
+        const r=cur[i]-prev[j]-dr,g=cur[i+1]-prev[j+1]-dg,b=cur[i+2]-prev[j+2]-db;
+        const luma=Math.abs(r+2*g+b)*.25;
+        const delta=luma+.52*Math.max(Math.abs(r-g),Math.abs(r-b),Math.abs(g-b));
+        if(delta<=18)continue;
+        cols[w-x-1]+=Math.min(1,(delta-18)/19);
+        if((y&1) || x<=3 || x<=3+dx || x>=right-3 || y<=3+Math.max(0,dy) || y>=end-3)continue;
+        for(let k=0;k<=2;k++){
+          const a=i+k,p=j+k;
+          const ex=cur[a+12]-cur[a-12]+prev[p+12]-prev[p-12];
+          const ey=cur[a+12*w]-cur[a-12*w]+prev[p+12*w]-prev[p-12*w];
+          const t=k===0?r:k===1?g:b;
+          hx+=t*ex;hy+=t*ey;ha+=Math.abs(t*ex)+Math.abs(t*ey);
+        }
+      }
+    }
+    let mass=0,peak=0,moment=0,outerA=0,outerB=0,mid=0,active=0;
+    for(let i=1;i<w-1;i++){
+      const height=(cols[i-1]+2*cols[i]+cols[i+1])/(4*h);
+      if(height>.073)active++;
+      peak=Math.max(peak,height);
+      const power=limit(height-.027,0,.56)**2;
+      const x=(i+.5)/w;
+      mass+=power;moment+=x*power;
+      if(x<.28)outerA+=power;
+      if(x>.72)outerB+=power;
+      if(x>.37&&x<.63)mid+=power;
+    }
+    if(peak<.082 || mass<.022 || active<2)return {weak:true};
+    const flow=drift(prev,cur,w,h,dr,dg,db,off);
+    flow.hx=hx/(ha+1);flow.hy=hy/(ha+1);
+    if(active>w*.93 && Math.min(outerA,outerB)>.10*mass)return {unstable:true,wide:true,...flow};
+    return {x:moment/mass,left:outerA/mass,right:outerB/mass,mid:mid/mass,mass,...flow};
   }
 
   class HandTracker {
     constructor(){
       this.canvas=document.createElement('canvas');
-      this.ctx=this.canvas.getContext('2d',{willReadFrequently:true,alpha:false});
+      this.ctx=this.canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+      this.cols=new Float32Array(W);
       this.reset();
     }
     reset(){
-      this.start=null;
+      this.prev=null;
       this.last=-Infinity;
-      this.hit=0;
+      this.start=-Infinity;
+      this.history=[];
       this.locked=false;
-      this.x=this.y=this.openness=.5;
-      this.confidence=this.radius=0;
-      this.calibrating=true;
-      this.gesture=null;
-      this.candidate=null;
-      this.since=0;
-      this.count=0;
+      this.fired=-Infinity;
+      this.moved=-Infinity;
     }
     clear(){
-      this.reset();
-      for(const key of ['bg','previous','raw','skin','distance','labels','queue','integral','ring']){
-        this[key]?.fill(0);
-      }
-      this.anchors=[];
+      this.prev?.fill(0);
       this.ctx.clearRect?.(0,0,this.canvas.width,this.canvas.height);
-    }
-    result(){
-      const {x,y,openness,confidence,calibrating,radius,gesture}=this;
-      return {detected:this.locked,x,y,openness,confidence,calibrating,radius,gesture};
-    }
-    resize(w,h){
-      this.canvas.width=w;this.canvas.height=h;
-      const n=w*h;
-      this.bg=new Float32Array(n*4);
-      this.previous=new Uint8Array(n);
-      this.raw=new Uint8Array(n);
-      this.skin=new Uint8Array(n);
-      this.distance=new Uint16Array(n);
-      this.labels=new Int32Array(n);
-      this.queue=new Int32Array(n);
-      this.integral=new Int32Array((w+1)*(h+1));
-      this.ring=new Uint8Array(N);
-      this.steps=[-w-1,-w,-w+1,-1,1,w-1,w,w+1];
+      this.cols.fill(0);
       this.reset();
-    }
-    // Require a little more evidence to scatter than to gather. Do not keep
-    // reporting a previous gesture while the current pose is inconclusive.
-    confirm(pose,now){
-      if(!pose || pose!==this.candidate || now-this.last>320){
-        this.candidate=pose;
-        this.since=now;
-        this.count=0;
-        this.gesture=null;
-      }
-      if(!pose) return;
-      this.count++;
-      const open=pose==='open';
-      if(this.count>=(open?3:2) && now-this.since>=(open?76:35)) this.gesture=pose;
     }
     update(source,now=performance.now()){
-      const sw=source.videoWidth ?? source.width, sh=source.videoHeight ?? source.height;
-      if(!sw || !sh || source.readyState<2) return this.result();
-      const scale=Math.min(152/Math.min(sw,sh),272/Math.max(sw,sh));
-      const w=Math.round(sw*scale),h=Math.round(sh*scale),n=w*h;
-      if(!this.bg || w!==this.canvas.width || h!==this.canvas.height) this.resize(w,h);
-      this.ctx.drawImage(source,0,0,w,h);
-      const data=this.ctx.getImageData(0,0,w,h).data;
-      const {bg,raw,skin,distance:d,labels,steps,queue,integral}=this;
-      if(this.start===null){this.start=now;bg.set(data);}
-      if(now-this.start<700){
-        for(let i=0;i<data.length;i++) bg[i]+=.33*(data[i]-bg[i]);
-        return this.result();
+      const sw=source.videoWidth??source.width,sh=source.videoHeight??source.height;
+      if(!sw||!sh||source.readyState<2) return {phase:'waiting'};
+      const h=limit(Math.round(W*sh/sw),54,160);
+      if(this.canvas.width!==W||this.canvas.height!==h){
+        this.canvas.width=W;this.canvas.height=h;this.reset();
       }
-      if(this.calibrating) this.anchors=sampleBackground(bg,w,h);
-      this.calibrating=false;
-      const shifts=[];
-      for(let i=4;i<data.length;i+=4*113) shifts.push(data[i+1]-bg[i+1]);
-      shifts.sort((a,b)=>a-b);
-      const exposure=shifts[shifts.length>>1], stride=w+1;
-      const offset=cameraOffset(this.anchors,bg,data,exposure,w);
-      const dy=Math.round(offset/w),dx=offset-dy*w;
-      // Fill small holes where the hand crosses skin of similar colour
-      // without closing the spaces between fingers.
-      for(let y=0,i=0;y<h;y++){
-        let line=0;
-        for(let x=0;x<w;x++,i++){
-          const j=i*4,r=data[j],g=data[j+1],b=data[j+2];
-          const bIndex=(x-dx<0||x-dx>=w||y-dy<0||y-dy>=h)?j:j-offset*4;
-          const dr=r-bg[bIndex],dg=g-bg[bIndex+1],db=b-bg[bIndex+2];
-          this.previous[i]=+warm(bg[bIndex],bg[bIndex+1],bg[bIndex+2]);
-          const light=Math.abs((dr+2*dg+db)/4-exposure);
-          const color=Math.max(Math.abs(dr-dg),Math.abs(dr-db),Math.abs(dg-db));
-          skin[i]=!warm(r,g,b) ? 0 : (r-b>Math.max(10,.073*r) && r-g>3) ? 2 : 1;
-          raw[i]=skin[i] && (light>19 || color>15 || light+color>(this.previous[i]?14:23)) ? 1 : 0;
-          line+=raw[i];
-          const at=(y+1)*stride+x+1;
-          integral[at]=integral[at-stride]+line;
+      if(now<=this.last) return {phase:'waiting'};
+      this.ctx.drawImage(source,0,0,W,h);
+      const data=this.ctx.getImageData(0,0,W,h).data;
+      const prev=this.prev;
+      this.prev=data;
+      if(!prev||now-this.last>350){
+        this.last=this.start=now;
+        this.history=[];
+        return {phase:'readying'};
+      }
+      this.last=now;
+      const m=motion(prev,data,W,h,this.cols);
+      return this.advance(m,now);
+    }
+    // One event per stroke. Wait through the return motion before rearming.
+    pause(now){
+      this.history.length=0;
+      this.locked=true;
+      this.fired=this.moved=now;
+    }
+    advance(m,now){
+      if(now-this.start<220)return {phase:'readying'};
+      const v=m.power>=5 && m.ratio>.15 && m.confidence>.03 && !m.weak ? m.velocity : 0;
+      if(this.locked){
+        const still=now-this.moved>=330;
+        // Camera noise must not leave the interface waiting indefinitely.
+        const settled=now-this.fired>1700 && !m.unstable && Math.abs(v)<4;
+        if(now-this.fired>=800 && (still||settled))this.locked=false;
+        else{
+          if((Math.abs(v)>=4 && m.mass>.22) || m.mass>1.15 || m.unstable)this.moved=now;
+          return {phase:'hold'};
         }
       }
-      // Two-pass distance transform to locate the thick palm core.
-      labels.fill(0);d.fill(0);
-      for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
-        const i=y*w+x;
-        const count=raw[i-w-1]+raw[i-w]+raw[i-w+1]+raw[i-1]+
-          raw[i]+raw[i+1]+raw[i+w-1]+raw[i+w]+raw[i+w+1];
-        if(count<4){
-          if(!skin[i] || x<4 || x>=w-4 || y<4 || y>=h-4) continue;
-          const j=(y-4)*stride+x-4,k=j+9*stride;
-          if(integral[k+9]-integral[k]-integral[j+9]+integral[j]<42) continue;
+      const history=this.history;
+      // A hand can briefly pause at one side before sweeping through.
+      const entry=history.length<=2 && Math.abs((history[0]?.x??.5)-.5)>.23;
+      if(now-this.moved>(entry?490:265))history.length=0;
+      while(history.length && now-history[0].t>1150)history.shift();
+      if(m.weak)return {phase:'ready'};
+      if(m.unstable && !m.wide)return {phase:'steady'};
+      this.moved=now;
+      const x=m.x??.50;
+      history.push({...m,x,v,t:now});
+      // Look back at short strokes ending on this frame. The moving region
+      // and its edge displacement must agree on the direction of travel.
+      let focused=0,sum=0,travel=0,middle=false;
+      let progress=0,direction=0,side=0,vertical=0,large=0,fastest=0,fastCount=0,center=0;
+      let rightSteps=0,leftSteps=0,span=0,lo=x,hi=x;
+      for(let i=history.length-1;i>=0;i--){
+        const s=history[i],dir=x>=s.x?1:-1;
+        lo=Math.min(lo,s.x);hi=Math.max(hi,s.x);
+        const w=limit(s.mass??1,.02,3);
+        side+=(s.hx||0)*w;
+        vertical+=Math.abs(s.hy||0)*w;
+        if(w>.35)large++;
+        if(Math.abs(s.v)>=3)fastCount++;
+        fastest=Math.max(fastest,Math.abs(s.v));
+        if(s.mid>.56 && s.x>.325 && s.x<.675)focused++;
+        if(s.mid>.18 && s.x>.285 && s.x<.715)center++;
+        sum+=s.v;
+        travel+=Math.abs(s.v);
+        if((s.mid>.105 && s.x>.26 && s.x<.74) || s.wide)middle=true;
+        if(i===history.length-1)continue;
+        const shift=sum*dir;
+        const dist=Math.abs(x-s.x);
+        const begin=(.50-s.x)*dir, end=(x-.50)*dir;
+        const startEdge=dir===1?s.left:s.right, endEdge=dir===1?m.right:m.left;
+        const move=Math.abs(history[i+1].x-s.x);
+        span+=move;
+        if(history[i+1].x-s.x>.02)rightSteps++;
+        if(s.x-history[i+1].x>.02)leftSteps++;
+        const steps=dir===1?rightSteps:leftSteps;
+        const elapsed=now-s.t;
+        if(begin>.05 && shift>7 && dist>.055 && side*dir>.5*vertical){
+          const f=Math.max(shift/48,dist/.48);
+          if(f>progress){progress=f;direction=dir;}
         }
-        d[i]=Math.min(d[i-w]+3,d[i-1]+3,d[i-w-1]+4,d[i-w+1]+4);
-      }
-      for(let i=n-w-2;i>w;i--){
-        if(d[i]) d[i]=Math.min(d[i],d[i+w]+3,d[i+1]+3,d[i+w+1]+4,d[i+w-1]+4);
-      }
-      const unit=Math.min(w,h),minRadius=.033*unit;
-      const recent=now-this.last<380;
-      let best=null,id=0;
-      for(let i=w;i<n-w;i++){
-        if(d[i]<3*minRadius || labels[i]) continue;
-        let len=1,peak=i,value=0,prevSkin=0,strong=0,left=w,right=0,bottom=0;
-        queue[0]=i;labels[i]=++id;
-        for(let k=0;k<len;k++){
-          const p=queue[k],py=p/w|0,px=p%w;
-          left=Math.min(left,px);right=Math.max(right,px);
-          bottom=Math.max(bottom,py);
-          prevSkin+=this.previous[p];
-          if(skin[p]===2)strong++;
-          const v=d[p]*(1-.26*py/h);
-          if(v>value){peak=p;value=v;}
-          for(const offset of steps){
-            const q=p+offset;
-            if(d[q]&&!labels[q]){labels[q]=id;queue[len++]=q;}
-          }
+        if(elapsed<65 || !middle || steps<2 || history.length-i<3)continue;
+        // A smaller sweep needs stronger evidence in the central band.
+        const central=focused>=2 && shift>=31 && shift>travel*.78 && fastCount>=3 &&
+          dist>.25 && begin>.105 && end>.105 && dist>.65*span && side*dir>1.22*vertical;
+        const edgeRun=dist>.39 && begin>.10 && end>.10 && dist>.58*span &&
+          (Math.max(begin,end)>.265 || fastest>=12 && shift>=39) && shift>=32 && shift>=travel*.64 && fastest>=4 &&
+          (side*dir>.78*vertical || fastCount>=3 && elapsed<=585 || fastest>=12);
+        // With a broad hand the leading and trailing edges can be far
+        // apart, so the centre alone need not trace the entire sweep.
+        const path=begin>.106 && end>.09 && startEdge>.15 && endEdge>.11 &&
+          (dist>.49 && shift>=24 && fastCount>=2 && shift>.50*travel ||
+           dist>.56 && steps>=3 && center>=1 && (fastCount>=2 && large>=2 || large>=3&&elapsed<420));
+        const flow=shift>=48 && shift>travel*.72 && fastCount>=3 &&
+          hi-lo>.21 && lo<.455 && hi>.545 &&
+          (side*dir>1.05*vertical||fastest>=12&&elapsed<420||shift>52&&span<1.1);
+        // Fast strokes may jump a band between two camera frames.
+        const fast=dist>.53 && startEdge>.32 && endEdge>.32 &&
+          elapsed<=320 && large>=3 && span<1 && (dist>.6 || shift>=8 || fastest>=12);
+        if(central || edgeRun || flow || path || fast){
+          this.pause(now);
+          return {phase:'hold',toggle:true,direction:dir};
         }
-        const r=d[peak]/3-.3;
-        if(len<4*minRadius**2 || len>n*.49 || r>unit*.345 || r<minRadius-.5 || strong<len*.14) continue;
-        // Average the thick core instead of picking the first pixel of a
-        // plateau, which can be a knuckle or the side of the wrist.
-        let sx=0,sy=0,total=0;
-        const cut=.8*d[peak];
-        for(let k=0;k<len;k++){
-          const p=queue[k];
-          if(d[p]<cut) continue;
-          const dx=p%w-peak%w,dy=(p/w|0)-(peak/w|0);
-          if(dx*dx+dy*dy>2.25*r*r) continue;
-          const weight=d[p]-cut;
-          sx+=dx*weight;sy+=dy*weight;total+=weight;
-        }
-        const px=peak%w+sx/total,py=(peak/w|0)+sy/total;
-        const x=(px+.5)/w,y=(py+.5)/h;
-        const close=recent ? clamp(1-Math.hypot(x-this.x,y-this.y)/.36) : 0;
-        const shape=inspectHand(labels,id,w,h,px,py,r,this.ring,data);
-        const {fingers,arm,strongest}=shape;
-        const open=fingers>=3 && (strongest>=1.85 || fingers>=4 || r<8.5);
-        const side=(left<=2 || right>=w-3) && right-left>1.92*r;
-        const wrist=side || bottom>=h-3 || (arm && Math.max(bottom-py,right-px,px-left)>3.16*r);
-        const central=Math.abs(x-.5)<.275 && y<.66;
-        if(!close && central && !open && !wrist) continue;
-        if(!close && !open && !wrist && prevSkin>len*.7) continue;
-        const unsure=!open && shape.pair;
-        const pose=open ? 'open' : unsure ? null : 'fist';
-        const openness=open ? .95 : unsure ? .46 : .04;
-        const confidence=clamp(.29+.28*clamp((r-minRadius)/6)+.22*open+.21*wrist+
-            .31*close+.1*strong/len-.2*prevSkin/len);
-        const score=confidence+.6*close+.15*Math.min(r/16,1);
-        if(confidence>=.36 && (!best || score>best.score))
-          best={x,y,openness,radius:r/unit,confidence,score,pose};
       }
-      this.confirm(best?.pose||null,now);
-      if(best){
-        if(!recent) this.hit=0;
-        const dt=Math.max(8,now-this.last);
-        const a=recent?1-Math.exp(-dt/68):1;
-        this.x+=a*(best.x-this.x);
-        this.y+=a*(best.y-this.y);
-        this.radius+=a*(best.radius-this.radius);
-        this.openness+=a*(best.openness-this.openness);
-        this.confidence=best.confidence;
-        this.last=now;this.hit++;this.locked=this.hit>=2;
-      }else if(now-this.last>165){
-        this.locked=false;
-        this.hit=this.confidence=0;
-      }
-      return this.result();
+      if(progress>.20)return {phase:'moving',direction,progress:Math.min(.97,progress)};
+      return {phase:'ready'};
     }
   }
   window.HandTracker=HandTracker;
@@ -1190,10 +1173,8 @@ $('demo').onclick=()=>demo(!auto);
 function manual(){
   if(auto){demo(false);goal=scatter<.5?1:0;return}
   goal=goal===0?1:0;
-  if(camState===2) {
-    // Let a tap override the current pose until the user changes gesture.
-    manualPose=lastPose;
-    cameraScatter=false;
+  if(camState===2){
+    tracker.pause(performance.now());hint('hold');
   }
 }
 stage.onpointerdown=e=>{
@@ -1206,7 +1187,7 @@ stage.onpointermove=e=>{
   const x=e.clientX-moving.x,y=e.clientY-moving.y;
   if(Math.hypot(x,y)>5||moving.drag){
     if(auto)demo(false);
-    moving.drag=true;turn=moving.angle+5.1*x/L.scale;
+    moving.drag=true;handTurn=0;turn=moving.angle+5.1*x/L.scale;
     aimY=clamp(y/L.scale*3,-.68,.68);
   }
 };
@@ -1224,11 +1205,10 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){turn+=e.key==='ArrowLeft'?-.23:.23}
 });
-const tracker=new HandTracker(),video=$('feed');
+const tracker=new HandTracker(),video=$('feed'),preview=$('preview');
 let camState=0,req=0,stream=null,was=0,lastScan=0,handTurn=0;
-let lastPose=null,manualPose=null,lastPoseAt=0,cameraScatter=false;
-let lastVideoTime=-1,feedAspect=0;
-// A live video clock can advance even if the camera has stopped delivering frames.
+let lastVideoTime=-1,feedAspect=0,waiting=false;
+// Some devices advance the video clock even when the camera is stalled.
 let frameWatch=null,frameSerial=0,scannedSerial=0;
 function watchFrames(id){
   if(!video.requestVideoFrameCallback)return;
@@ -1239,12 +1219,6 @@ function watchFrames(id){
   };
   frameWatch=video.requestVideoFrameCallback(arrived);
 }
-function clearGesture(){
-  lastPose=manualPose=null;
-  lastPoseAt=-Infinity;
-  cameraScatter=false;
-  handTurn=aimX=aimY=0;
-}
 function camLabel(txt,icon='camera'){
   ico('camera',icon);$('camera').querySelector('span').textContent=txt;
 }
@@ -1253,14 +1227,29 @@ function stopCamera(){
   if(frameWatch!==null)video.cancelVideoFrameCallback?.(frameWatch);
   frameWatch=null;frameSerial=scannedSerial=0;
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  stream=null;video.srcObject=null;$('preview').hidden=true;$('ring').hidden=true;
-  clearGesture();tracker.clear();goal=0;camLabel('开启手势控制');$('notice').hidden=true;
+  stream=null;video.srcObject=null;preview.hidden=true;
+  tracker.clear();goal=handTurn=aimX=aimY=0;
+  camLabel('开启手势控制');$('notice').hidden=true;
   $('subtitle').textContent='挥动手掌，让星光汇成圣诞树';
 }
+function hint(phase,direction=1,progress=0){
+  const labels={
+    readying:'正在准备',waiting:'等待画面',steady:'请拿稳设备',
+    ready:goal?'横挥成树':'横挥散开',
+    moving:direction>0?'继续往右挥':'继续往左挥',
+    hold:goal?'已散开 · 稍停':'已成树 · 稍停'
+  };
+  if(preview.dataset.phase!==phase)preview.dataset.phase=phase;
+  if(phase==='moving'){
+    preview.style.setProperty('--progress',(100*(direction>0?progress:1-progress))+'%');
+    preview.dataset.dir=direction>0?'right':'left';
+  }
+  if($('camStatus').textContent!==labels[phase])$('camStatus').textContent=labels[phase];
+}
 function resetCam(){
-  tracker.reset();$('ring').hidden=true;$('camStatus').textContent='请先放下手';handTurn=0;
-  goal=0;clearGesture();
-  lastVideoTime=-1;lastScan=performance.now();resizePreview();
+  tracker.reset();hint('readying');
+  goal=handTurn=aimX=aimY=0;
+  waiting=false;lastVideoTime=-1;lastScan=performance.now();resizePreview();
 }
 $('calib').onclick=resetCam;
 async function camera(){
@@ -1268,7 +1257,7 @@ async function camera(){
   if(auto)demo(false);
   const id=++req;
   camLabel('取消开启','close');camState=1;
-  $('subtitle').textContent='请允许使用摄像头，先放下手';
+  $('subtitle').textContent='请允许使用摄像头';
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('unavailable');
     const src=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480},aspectRatio:{ideal:4/3}},audio:false});
@@ -1277,8 +1266,8 @@ async function camera(){
     src.getVideoTracks()[0].onended=()=>{if(req===id){stopCamera();notify('摄像头已断开，你仍可以点按或拖动。')}};
     video.srcObject=src;await video.play();
     if(req!==id)return;
-    $('preview').hidden=false;camLabel('关闭手势控制','close');camState=2;resetCam();watchFrames(id);
-    $('subtitle').textContent='张手散开 · 握拳成树 · 左右移动旋转';
+    preview.hidden=false;camLabel('关闭手势控制','close');camState=2;resetCam();watchFrames(id);
+    $('subtitle').textContent='横挥一下散开 · 稍停再挥成树';
   }catch(err){
     if(req!==id)return;
     stopCamera();
@@ -1294,62 +1283,32 @@ function resizePreview(){
   const ratio=video.videoWidth/video.videoHeight;
   if(ratio!==feedAspect){
     feedAspect=ratio;
-    $('preview').style.setProperty('--feed-ratio',String(ratio));
+    preview.style.setProperty('--feed-ratio',String(ratio));
   }
 }
-
 function scan(now){
-  if(camState!==2)return;
-  // If the hand leaves, the silhouette is ambiguous or the camera stalls,
-  // an old "open" command must not leave the tree scattered indefinitely.
-  if(lastPose && now-lastPoseAt>320){
-    if(cameraScatter)goal=0;
-    clearGesture();
-  }
-  if(now-lastScan<40)return;
-  const ring=$('ring'), status=$('camStatus');
+  if(camState!==2||now-lastScan<40)return;
   const repeated=frameSerial>0 ? frameSerial===scannedSerial :
     video.currentTime>0 && video.currentTime===lastVideoTime;
-  if(video.readyState<2 || video.paused || repeated){
-    if(now-lastScan>380){
-      clearGesture();
-      ring.hidden=true;
-      if(status.textContent!=='等待画面')status.textContent='等待画面';
+  // An interrupted stroke must never carry over to a later gesture.
+  const interrupted=moving||document.hidden||document.querySelector('dialog[open]')||!$('settings').hidden;
+  if(video.readyState<2||video.paused||repeated||interrupted){
+    if(!waiting && (interrupted||now-lastScan>380)){
+      waiting=true;tracker.reset();hint('waiting');
     }
     return;
   }
-  lastScan=now;
-  scannedSerial=frameSerial;
+  lastScan=now;scannedSerial=frameSerial;
   lastVideoTime=video.currentTime;
   resizePreview();
+  waiting=false;
   const info=tracker.update(video,now);
-  let text=info.calibrating?'请先放下手':'请在脸侧举手';
-  ring.hidden=!info.detected;
-  if(info.detected){
-    const pose=info.gesture;
-    const x=1-info.x;
-    const d=x-.5;
-    handTurn=Math.sign(d)*Math.max(Math.abs(d)-.12,0)*5.7;
-    aimX=d*1.2;aimY=(info.y-.5)*.74;
-    ring.style.left=x*100+'%';ring.style.top=info.y*100+'%';
-    ring.style.width=clamp(200*info.radius/Math.max(1,feedAspect),7,72)+'%';
-    ring.dataset.state=pose||'pending';
-    if(pose){
-      lastPose=pose;lastPoseAt=now;
-      if(pose!==manualPose)manualPose=null;
-      if(!manualPose){
-        cameraScatter=pose==='open';
-        goal=cameraScatter?1:0;
-      }
-      text=manualPose ? (goal?'点按 · 散开':'点按 · 成树') :
-        (pose==='open'?'张手 · 散开':'握拳 · 成树');
-    }else{
-      text='确认手势中';
-    }
-  }else{
-    handTurn=aimX=aimY=0;
+  if(info.toggle){
+    goal=1-goal;
+    // Spin in the direction of the swipe and coast to the regular speed.
+    handTurn=info.direction*2.8;
   }
-  if(status.textContent!==text)status.textContent=text;
+  hint(info.phase,info.direction,info.progress);
 }
 
 function frame(now){
@@ -1362,6 +1321,7 @@ function frame(now){
     turn+=dt*(t<3.45?.43:.27);
   }
   if(!moving)turn+=dt*(handTurn+rate*.107);
+  handTurn*=Math.exp(-dt*3.15);
   const k=1-Math.exp(-dt*5);
   dx+=(aimX-dx)*k;dy+=(aimY-dy)*k;zoom+=(size-zoom)*k;
   const response=camState===2 ? (goal?3.15:4.7) : (goal?1.65:1.97);

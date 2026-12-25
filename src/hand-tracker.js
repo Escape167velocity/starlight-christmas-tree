@@ -1,322 +1,294 @@
-/* Offline, single-hand silhouette tracker. Coordinates follow the original
-   video frame. Neither the frame buffer nor the background leaves this page. */
+/* A single horizontal swipe toggles the scene. The hidden analysis canvas
+   is independent of the mirrored preview. No face, skin or pose detection. */
 (() => {
   'use strict';
-  const clamp = v => Math.min(1, Math.max(0, v));
-  const warm = (r,g,b) => r > 31 && r >= g-2 && r-b > 5 && g >= b-19 &&
-    r-g < 98 && r-b < 147 && g-b < 83;
+  const W=96; // Positions are fractions of the frame. Displacements use this pixel width.
+  const limit=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 
-  // At each radius look for separate narrow strips. A forearm may extend
-  // sideways all the way to the frame edge, but it is one wide strip.
-  const N = 144, step = 2*Math.PI/N;
-  const vx = Float32Array.from({length:N}, (_,i)=> Math.sin(i*step));
-  const vy = Float32Array.from({length:N}, (_,i)=> -Math.cos(i*step));
-  const arc = (a,b) => Math.min(Math.abs(a-b), N-Math.abs(a-b));
-
-  function inspectHand(labels, id, w, h, px, py, r, ring, data) {
-    let prev = [], fingers = 0, arm = false, strongest = 0, pair = false;
-    function index(angle,radius){
-      const j=(Math.round(angle)+N*2)%N;
-      const x=Math.round(px+vx[j]*radius), y=Math.round(py+vy[j]*radius);
-      return x>=0 && x<w && y>=0 && y<h ? 4*(y*w+x) : -1;
-    }
-    function contrast(a,b){
-      if(a<0||b<0) return 0;
-      return Math.abs(data[a]-data[b])+Math.abs(data[a+1]-data[b+1])+Math.abs(data[a+2]-data[b+2]);
-    }
-    // Follow protrusions across adjacent rings, not just a single row of
-    // pixels. This rejects highlights and small gaps in a closed fist.
-    for(let layer=0; layer<11; layer++){
-      const reach = 1.23 + layer*.21, radius = r*reach;
-      let gap = -1, hits = 0;
-      for(let j=0; j<N; j++){
-        const x = Math.round(px+vx[j]*radius), y = Math.round(py+vy[j]*radius);
-        const on = x>=0 && x<w && y>=0 && y<h && labels[y*w+x]===id;
-        ring[j] = +on;
-        if(on) hits++;
-        else gap = j;
-      }
-      if(!hits) break;
-      if(gap<0){ prev=[]; continue; }
-      const strips = [];
-      for(let j=1; j<=N; ){
-        if(!ring[(gap+j)%N]) { j++; continue; }
-        const from = j;
-        while(j<N && ring[(gap+j)%N]) j++;
-        const width = (j-from)*step*reach;
-        const mid = (gap + (from+j-1)/2) % N;
-        if(reach>=2.46 && width>.81 && width<2.15 && vy[Math.floor(mid)]>-.32) arm=true;
-        if(width<.115 || width>.84 || width*r<1.1) continue;
-        let nearest = null, offset = Infinity;
-        for(const s of prev) {
-          const diff = arc(s.mid,mid)*step*reach;
-          if(!s.used && diff<.32 && diff<offset){nearest=s;offset=diff;}
-        }
-        if(nearest) nearest.used=true;
-        const center=index(mid,radius);
-        const left=index(gap+from-1,radius),right=index(gap+j,radius);
-        const edges=contrast(center,left)>42 && contrast(center,right)>42 ? 1 : 0;
-        strips.push({mid,run:(nearest?.run||0)+1,edges:(nearest?.edges||0)+edges});
-      }
-      // Long, distinct fingertips should share an arc on the same side of
-      // the palm. Never combine a thumb, a wrist and the opposite cheek.
-      if(reach>=1.65){
-        // A partly occluded fingertip may only separate at its very end.
-        // Accept two outer samples only alongside two longer distinct fingers.
-        const long = strips.filter(s=>s.run>=(r<8.5?2:3));
-        const tips = reach>=2.25 && long.filter(s=>s.edges>=2).length>=2 ?
-          strips.filter(s=>s.run>=3 || (s.run>=2 && s.edges>0)) : long;
-        if(reach>=2.07 && tips.filter(s=>s.run>=4 && s.edges>=2).length>=2) pair=true;
-        for(let start=0;start<tips.length;start++){
-          const anchor=tips[start];
-          let count=1,last=0,clear=+(anchor.edges>0);
-          for(let j=1;j<tips.length;j++){
-            const tip=tips[(start+j)%tips.length];
-            const da=(tip.mid-anchor.mid+N)%N;
-            if(da*step>2.42) break;
-            if((da-last)*step*reach>.33){count++;last=da;clear+=+(tip.edges>0);}
-          }
-          if(clear<2) continue;
-          fingers=Math.max(fingers,count);
-          if(count>=3) strongest=Math.max(strongest,reach);
-        }
-      }
-      prev=strips;
-    }
-    return {fingers,arm,strongest,pair};
+  // Ignore uniform changes in exposure and white balance. Estimate the change
+  // at a sparse grid so most samples are unaffected by a passing hand.
+  function bias(a,b,channel){
+    const samples=[];
+    for(let i=channel+80;i<a.length;i+=4*61) samples.push(a[i]-b[i]);
+    samples.sort((x,y)=>x-y);
+    return samples[samples.length>>1];
   }
 
-  // Align high-contrast background points so small camera shifts do not
-  // turn the edge of a stationary face into a false hand.
-  function sampleBackground(bg,w,h){
-    const points=[];
-    const stride = 4*w;
-    for(let y=2;y<h-2;y+=3){
-      for(let x=2;x<w-2;x+=3){
-        const j=(y*w+x)*4;
-        const contrast=Math.abs(bg[j+8]-bg[j-8])+Math.abs(bg[j+2*stride+1]-bg[j-2*stride+1]);
-        if(contrast>29)points.push(j);
-      }
+  // Compensate small handheld camera translations. Only accept an offset
+  // supported by edges spread across the image, never by the hand alone.
+  function align(prev,cur,w,h,light){
+    const edges=[];
+    for(let y=3;y<h-3;y+=4) for(let x=3;x<w-3;x+=4){
+      const p=(y*w+x)*4+1;
+      if(Math.abs(prev[p-8]-prev[p+8])+Math.abs(prev[p-8*w]-prev[p+8*w])>32)
+        edges.push(p);
     }
-    if(points.length<=240) return points;
-    return Array.from({length:240},(_,i)=>points[Math.floor(i*points.length/240)]);
-  }
-
-  function cameraOffset(points,bg,data,exposure,w){
-    if(points.length<10) return 0;
+    if(edges.length<15)return 0;
     let best=Infinity,dx=0,dy=0;
-    function probe(x,y){
-      let error=0;
-      const shift=(x+y*w)*4;
-      for(let i=0;i<points.length;i++){
-        const j=points[i],k=j+shift,u=(j>>2)%w+x;
-        if(k<0 || k>=data.length || u<0 || u>=w){error+=36;continue;}
-        const red=Math.abs(data[k]-bg[j]-exposure);
-        const green=Math.abs(data[k+1]-bg[j+1]-exposure);
-        error+=Math.min(36,(red+green)*.5);
+    function score(x,y){
+      const step=4*(y*w+x);
+      let sum=0;
+      for(let i=0;i<edges.length;i++){
+        const p=edges[i], q=p+step, u=(p>>2)%w+x;
+        if(q<0||q>=cur.length||u<0||u>=w)sum+=38;
+        else sum+=Math.min(38,Math.abs(cur[q]-prev[p]-light));
       }
-      error=error/points.length+.045*(Math.abs(x)+Math.abs(y));
-      if(error<best){best=error;dx=x;dy=y;}
+      sum=sum/edges.length+.1*(Math.abs(x)+Math.abs(y));
+      if(sum<best){best=sum;dx=x;dy=y;}
     }
-    probe(0,0);
-    const original=best;
-    if(original<3)return 0;
-    for(let y=-32;y<=32;y+=4) for(let x=-32;x<=32;x+=4) {
-      if((Math.abs(x)<=16 && Math.abs(y)<=16) || (x%8===0 && y%8===0)) probe(x,y);
+    score(0,0);
+    const base=best;
+    if(base<4)return 0;
+    for(let y=-6;y<=6;y+=2)for(let x=-8;x<=8;x+=2)score(x,y);
+    const a=dx,b=dy;
+    for(let y=b-1;y<=b+1;y++)for(let x=a-1;x<=a+1;x++)score(x,y);
+    if(best>base*.81||best>21)return 0;
+    let x1=w,x2=0,y1=h,y2=0,count=0;
+    const offset=dy*w+dx;
+    for(const p of edges){
+      const x=(p>>2)%w,y=(p>>2)/w|0;
+      if(x+dx<0 || x+dx>=w || y+dy<0 || y+dy>=h)continue;
+      const d=Math.abs(cur[p]-prev[p]-light);
+      if(d<13||Math.abs(cur[p+4*offset]-prev[p]-light)>d*.55)continue;
+      x1=Math.min(x1,x);x2=Math.max(x2,x);
+      y1=Math.min(y1,y);y2=Math.max(y2,y);count++;
     }
-    for(const delta of [4,2,1]){
-      const a=dx,b=dy;
-      for(let y=-delta;y<=delta;y+=delta)for(let x=-delta;x<=delta;x+=delta)probe(a+x,b+y);
+    // Require wider support for a large shift so a nearby palm against
+    // a plain wall is not subtracted as camera movement.
+    const minSpan=Math.abs(dx)<=3 && Math.abs(dy)<=3 ? .52 : .76;
+    return count>=8 && x2-x1>w*minSpan && y2-y1>h*.34 ? offset : 0;
+  }
+
+  // Match the colour edges that actually moved. Each row votes for a
+  // signed horizontal displacement. Background edges with no change give
+  // no vote. This measures a swipe even with a hand held at the start.
+  function drift(prev,cur,w,h,dr,dg,db,off){
+    const len=37, votes=new Float32Array(len*2+1);
+    const ax=new Int16Array(w),ar=new Int16Array(w),ag=new Int16Array(w),ab=new Int16Array(w);
+    let pa=0,pb=0;
+    function change(i){
+      const j=i-off*4;
+      return Math.abs(prev[j]-cur[i]+dr)+Math.abs(prev[j+1]-cur[i+1]+dg)+Math.abs(prev[j+2]-cur[i+2]+db);
     }
-    return best<original*.82 && best<22 ? (dx+dy*w) : 0;
+    const deltaY=Math.round(off/w),deltaX=off-deltaY*w;
+    for(let y=Math.max(3,deltaY+1);y<h-3+Math.min(deltaY,0);y+=2){
+      let n=0;
+      for(let x=1+Math.max(0,deltaX),p=4*(y*w+x);x<w-1+Math.min(0,deltaX);x++,p+=4){
+        const a=p-4,b=p+4;
+        const r=prev[b-off*4]-prev[a-off*4],g=prev[b+1-off*4]-prev[a+1-off*4],blue=prev[b+2-off*4]-prev[a+2-off*4];
+        const edge=Math.abs(r)+Math.abs(g)+Math.abs(blue);
+        if(edge<72)continue;
+        if(change(a)+change(b)<48)continue;
+        ax[n]=x;ar[n]=r;ag[n]=g;ab[n]=blue;n++;
+      }
+      pa+=n;
+      for(let x=1+Math.max(0,deltaX),p=4*(y*w+x);n>0&&x<w-1+Math.min(0,deltaX);x++,p+=4){
+        const a=p-4,b=p+4;
+        const r=cur[b]-cur[a],g=cur[b+1]-cur[a+1],blue=cur[b+2]-cur[a+2];
+        const edge=Math.abs(r)+Math.abs(g)+Math.abs(blue);
+        if(edge<72)continue;
+        if(change(a)+change(b)<48)continue;
+        pb++;
+        for(let i=0;i<n;i++){
+          const j=len+ax[i]-x;
+          if(j<0||j>=votes.length)continue;
+          const score=r*ar[i]+g*ag[i]+blue*ab[i];
+          if(score>1900)votes[j]+=Math.min(1,score/9200);
+        }
+      }
+    }
+    let peak=0,offset=0,second=0;
+    for(let k=1;k<votes.length-1;k++){
+      const strength=votes[k]+(votes[k-1]+votes[k+1])*.46;
+      if(strength>peak){peak=strength;offset=k-len;}
+    }
+    for(let k=1;k<votes.length-1;k++){
+      if(Math.abs(k-len-offset)<=2)continue;
+      second=Math.max(second,votes[k]+(votes[k-1]+votes[k+1])*.46);
+    }
+    return {velocity:offset,power:peak,confidence:(peak-second)/(Math.sqrt(pa*pb)+1),ratio:(peak-second)/(peak+1)};
+  }
+
+  function motion(prev,cur,w,h,cols){
+    const dr=bias(cur,prev,0),dg=bias(cur,prev,1),db=bias(cur,prev,2);
+    const off=align(prev,cur,w,h,dg);
+    const dy=Math.round(off/w), dx=off-dy*w;
+    if(Math.abs(dx)>5 || Math.abs(dy)>h*.075)return {unstable:true};
+    cols.fill(0);
+    const top=Math.max(Math.round(h*.04),dy);
+    const end=Math.min(Math.round(h*.93),h+dy);
+    const right=Math.min(w,w+dx);
+    // Project the temporal colour change onto spatial gradients to
+    // distinguish a lateral sweep from a hand being lifted or lowered.
+    let hx=0,hy=0,ha=0;
+    for(let y=top;y<end;y++){
+      for(let x=Math.max(0,dx);x<right;x++){
+        const i=(y*w+x)*4,j=i-4*off;
+        const r=cur[i]-prev[j]-dr,g=cur[i+1]-prev[j+1]-dg,b=cur[i+2]-prev[j+2]-db;
+        const luma=Math.abs(r+2*g+b)*.25;
+        const delta=luma+.52*Math.max(Math.abs(r-g),Math.abs(r-b),Math.abs(g-b));
+        if(delta<=18)continue;
+        cols[w-x-1]+=Math.min(1,(delta-18)/19);
+        if((y&1) || x<=3 || x<=3+dx || x>=right-3 || y<=3+Math.max(0,dy) || y>=end-3)continue;
+        for(let k=0;k<=2;k++){
+          const a=i+k,p=j+k;
+          const ex=cur[a+12]-cur[a-12]+prev[p+12]-prev[p-12];
+          const ey=cur[a+12*w]-cur[a-12*w]+prev[p+12*w]-prev[p-12*w];
+          const t=k===0?r:k===1?g:b;
+          hx+=t*ex;hy+=t*ey;ha+=Math.abs(t*ex)+Math.abs(t*ey);
+        }
+      }
+    }
+    let mass=0,peak=0,moment=0,outerA=0,outerB=0,mid=0,active=0;
+    for(let i=1;i<w-1;i++){
+      const height=(cols[i-1]+2*cols[i]+cols[i+1])/(4*h);
+      if(height>.073)active++;
+      peak=Math.max(peak,height);
+      const power=limit(height-.027,0,.56)**2;
+      const x=(i+.5)/w;
+      mass+=power;moment+=x*power;
+      if(x<.28)outerA+=power;
+      if(x>.72)outerB+=power;
+      if(x>.37&&x<.63)mid+=power;
+    }
+    if(peak<.082 || mass<.022 || active<2)return {weak:true};
+    const flow=drift(prev,cur,w,h,dr,dg,db,off);
+    flow.hx=hx/(ha+1);flow.hy=hy/(ha+1);
+    if(active>w*.93 && Math.min(outerA,outerB)>.10*mass)return {unstable:true,wide:true,...flow};
+    return {x:moment/mass,left:outerA/mass,right:outerB/mass,mid:mid/mass,mass,...flow};
   }
 
   class HandTracker {
     constructor(){
       this.canvas=document.createElement('canvas');
-      this.ctx=this.canvas.getContext('2d',{willReadFrequently:true,alpha:false});
+      this.ctx=this.canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+      this.cols=new Float32Array(W);
       this.reset();
     }
     reset(){
-      this.start=null;
+      this.prev=null;
       this.last=-Infinity;
-      this.hit=0;
+      this.start=-Infinity;
+      this.history=[];
       this.locked=false;
-      this.x=this.y=this.openness=.5;
-      this.confidence=this.radius=0;
-      this.calibrating=true;
-      this.gesture=null;
-      this.candidate=null;
-      this.since=0;
-      this.count=0;
+      this.fired=-Infinity;
+      this.moved=-Infinity;
     }
     clear(){
-      this.reset();
-      for(const key of ['bg','previous','raw','skin','distance','labels','queue','integral','ring']){
-        this[key]?.fill(0);
-      }
-      this.anchors=[];
+      this.prev?.fill(0);
       this.ctx.clearRect?.(0,0,this.canvas.width,this.canvas.height);
-    }
-    result(){
-      const {x,y,openness,confidence,calibrating,radius,gesture}=this;
-      return {detected:this.locked,x,y,openness,confidence,calibrating,radius,gesture};
-    }
-    resize(w,h){
-      this.canvas.width=w;this.canvas.height=h;
-      const n=w*h;
-      this.bg=new Float32Array(n*4);
-      this.previous=new Uint8Array(n);
-      this.raw=new Uint8Array(n);
-      this.skin=new Uint8Array(n);
-      this.distance=new Uint16Array(n);
-      this.labels=new Int32Array(n);
-      this.queue=new Int32Array(n);
-      this.integral=new Int32Array((w+1)*(h+1));
-      this.ring=new Uint8Array(N);
-      this.steps=[-w-1,-w,-w+1,-1,1,w-1,w,w+1];
+      this.cols.fill(0);
       this.reset();
-    }
-    // Require a little more evidence to scatter than to gather. Do not keep
-    // reporting a previous gesture while the current pose is inconclusive.
-    confirm(pose,now){
-      if(!pose || pose!==this.candidate || now-this.last>320){
-        this.candidate=pose;
-        this.since=now;
-        this.count=0;
-        this.gesture=null;
-      }
-      if(!pose) return;
-      this.count++;
-      const open=pose==='open';
-      if(this.count>=(open?3:2) && now-this.since>=(open?76:35)) this.gesture=pose;
     }
     update(source,now=performance.now()){
-      const sw=source.videoWidth ?? source.width, sh=source.videoHeight ?? source.height;
-      if(!sw || !sh || source.readyState<2) return this.result();
-      const scale=Math.min(152/Math.min(sw,sh),272/Math.max(sw,sh));
-      const w=Math.round(sw*scale),h=Math.round(sh*scale),n=w*h;
-      if(!this.bg || w!==this.canvas.width || h!==this.canvas.height) this.resize(w,h);
-      this.ctx.drawImage(source,0,0,w,h);
-      const data=this.ctx.getImageData(0,0,w,h).data;
-      const {bg,raw,skin,distance:d,labels,steps,queue,integral}=this;
-      if(this.start===null){this.start=now;bg.set(data);}
-      if(now-this.start<700){
-        for(let i=0;i<data.length;i++) bg[i]+=.33*(data[i]-bg[i]);
-        return this.result();
+      const sw=source.videoWidth??source.width,sh=source.videoHeight??source.height;
+      if(!sw||!sh||source.readyState<2) return {phase:'waiting'};
+      const h=limit(Math.round(W*sh/sw),54,160);
+      if(this.canvas.width!==W||this.canvas.height!==h){
+        this.canvas.width=W;this.canvas.height=h;this.reset();
       }
-      if(this.calibrating) this.anchors=sampleBackground(bg,w,h);
-      this.calibrating=false;
-      const shifts=[];
-      for(let i=4;i<data.length;i+=4*113) shifts.push(data[i+1]-bg[i+1]);
-      shifts.sort((a,b)=>a-b);
-      const exposure=shifts[shifts.length>>1], stride=w+1;
-      const offset=cameraOffset(this.anchors,bg,data,exposure,w);
-      const dy=Math.round(offset/w),dx=offset-dy*w;
-      // Fill small holes where the hand crosses skin of similar colour
-      // without closing the spaces between fingers.
-      for(let y=0,i=0;y<h;y++){
-        let line=0;
-        for(let x=0;x<w;x++,i++){
-          const j=i*4,r=data[j],g=data[j+1],b=data[j+2];
-          const bIndex=(x-dx<0||x-dx>=w||y-dy<0||y-dy>=h)?j:j-offset*4;
-          const dr=r-bg[bIndex],dg=g-bg[bIndex+1],db=b-bg[bIndex+2];
-          this.previous[i]=+warm(bg[bIndex],bg[bIndex+1],bg[bIndex+2]);
-          const light=Math.abs((dr+2*dg+db)/4-exposure);
-          const color=Math.max(Math.abs(dr-dg),Math.abs(dr-db),Math.abs(dg-db));
-          skin[i]=!warm(r,g,b) ? 0 : (r-b>Math.max(10,.073*r) && r-g>3) ? 2 : 1;
-          raw[i]=skin[i] && (light>19 || color>15 || light+color>(this.previous[i]?14:23)) ? 1 : 0;
-          line+=raw[i];
-          const at=(y+1)*stride+x+1;
-          integral[at]=integral[at-stride]+line;
+      if(now<=this.last) return {phase:'waiting'};
+      this.ctx.drawImage(source,0,0,W,h);
+      const data=this.ctx.getImageData(0,0,W,h).data;
+      const prev=this.prev;
+      this.prev=data;
+      if(!prev||now-this.last>350){
+        this.last=this.start=now;
+        this.history=[];
+        return {phase:'readying'};
+      }
+      this.last=now;
+      const m=motion(prev,data,W,h,this.cols);
+      return this.advance(m,now);
+    }
+    // One event per stroke. Wait through the return motion before rearming.
+    pause(now){
+      this.history.length=0;
+      this.locked=true;
+      this.fired=this.moved=now;
+    }
+    advance(m,now){
+      if(now-this.start<220)return {phase:'readying'};
+      const v=m.power>=5 && m.ratio>.15 && m.confidence>.03 && !m.weak ? m.velocity : 0;
+      if(this.locked){
+        const still=now-this.moved>=330;
+        // Camera noise must not leave the interface waiting indefinitely.
+        const settled=now-this.fired>1700 && !m.unstable && Math.abs(v)<4;
+        if(now-this.fired>=800 && (still||settled))this.locked=false;
+        else{
+          if((Math.abs(v)>=4 && m.mass>.22) || m.mass>1.15 || m.unstable)this.moved=now;
+          return {phase:'hold'};
         }
       }
-      // Two-pass distance transform to locate the thick palm core.
-      labels.fill(0);d.fill(0);
-      for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
-        const i=y*w+x;
-        const count=raw[i-w-1]+raw[i-w]+raw[i-w+1]+raw[i-1]+
-          raw[i]+raw[i+1]+raw[i+w-1]+raw[i+w]+raw[i+w+1];
-        if(count<4){
-          if(!skin[i] || x<4 || x>=w-4 || y<4 || y>=h-4) continue;
-          const j=(y-4)*stride+x-4,k=j+9*stride;
-          if(integral[k+9]-integral[k]-integral[j+9]+integral[j]<42) continue;
+      const history=this.history;
+      // A hand can briefly pause at one side before sweeping through.
+      const entry=history.length<=2 && Math.abs((history[0]?.x??.5)-.5)>.23;
+      if(now-this.moved>(entry?490:265))history.length=0;
+      while(history.length && now-history[0].t>1150)history.shift();
+      if(m.weak)return {phase:'ready'};
+      if(m.unstable && !m.wide)return {phase:'steady'};
+      this.moved=now;
+      const x=m.x??.50;
+      history.push({...m,x,v,t:now});
+      // Look back at short strokes ending on this frame. The moving region
+      // and its edge displacement must agree on the direction of travel.
+      let focused=0,sum=0,travel=0,middle=false;
+      let progress=0,direction=0,side=0,vertical=0,large=0,fastest=0,fastCount=0,center=0;
+      let rightSteps=0,leftSteps=0,span=0,lo=x,hi=x;
+      for(let i=history.length-1;i>=0;i--){
+        const s=history[i],dir=x>=s.x?1:-1;
+        lo=Math.min(lo,s.x);hi=Math.max(hi,s.x);
+        const w=limit(s.mass??1,.02,3);
+        side+=(s.hx||0)*w;
+        vertical+=Math.abs(s.hy||0)*w;
+        if(w>.35)large++;
+        if(Math.abs(s.v)>=3)fastCount++;
+        fastest=Math.max(fastest,Math.abs(s.v));
+        if(s.mid>.56 && s.x>.325 && s.x<.675)focused++;
+        if(s.mid>.18 && s.x>.285 && s.x<.715)center++;
+        sum+=s.v;
+        travel+=Math.abs(s.v);
+        if((s.mid>.105 && s.x>.26 && s.x<.74) || s.wide)middle=true;
+        if(i===history.length-1)continue;
+        const shift=sum*dir;
+        const dist=Math.abs(x-s.x);
+        const begin=(.50-s.x)*dir, end=(x-.50)*dir;
+        const startEdge=dir===1?s.left:s.right, endEdge=dir===1?m.right:m.left;
+        const move=Math.abs(history[i+1].x-s.x);
+        span+=move;
+        if(history[i+1].x-s.x>.02)rightSteps++;
+        if(s.x-history[i+1].x>.02)leftSteps++;
+        const steps=dir===1?rightSteps:leftSteps;
+        const elapsed=now-s.t;
+        if(begin>.05 && shift>7 && dist>.055 && side*dir>.5*vertical){
+          const f=Math.max(shift/48,dist/.48);
+          if(f>progress){progress=f;direction=dir;}
         }
-        d[i]=Math.min(d[i-w]+3,d[i-1]+3,d[i-w-1]+4,d[i-w+1]+4);
-      }
-      for(let i=n-w-2;i>w;i--){
-        if(d[i]) d[i]=Math.min(d[i],d[i+w]+3,d[i+1]+3,d[i+w+1]+4,d[i+w-1]+4);
-      }
-      const unit=Math.min(w,h),minRadius=.033*unit;
-      const recent=now-this.last<380;
-      let best=null,id=0;
-      for(let i=w;i<n-w;i++){
-        if(d[i]<3*minRadius || labels[i]) continue;
-        let len=1,peak=i,value=0,prevSkin=0,strong=0,left=w,right=0,bottom=0;
-        queue[0]=i;labels[i]=++id;
-        for(let k=0;k<len;k++){
-          const p=queue[k],py=p/w|0,px=p%w;
-          left=Math.min(left,px);right=Math.max(right,px);
-          bottom=Math.max(bottom,py);
-          prevSkin+=this.previous[p];
-          if(skin[p]===2)strong++;
-          const v=d[p]*(1-.26*py/h);
-          if(v>value){peak=p;value=v;}
-          for(const offset of steps){
-            const q=p+offset;
-            if(d[q]&&!labels[q]){labels[q]=id;queue[len++]=q;}
-          }
+        if(elapsed<65 || !middle || steps<2 || history.length-i<3)continue;
+        // A smaller sweep needs stronger evidence in the central band.
+        const central=focused>=2 && shift>=31 && shift>travel*.78 && fastCount>=3 &&
+          dist>.25 && begin>.105 && end>.105 && dist>.65*span && side*dir>1.22*vertical;
+        const edgeRun=dist>.39 && begin>.10 && end>.10 && dist>.58*span &&
+          (Math.max(begin,end)>.265 || fastest>=12 && shift>=39) && shift>=32 && shift>=travel*.64 && fastest>=4 &&
+          (side*dir>.78*vertical || fastCount>=3 && elapsed<=585 || fastest>=12);
+        // With a broad hand the leading and trailing edges can be far
+        // apart, so the centre alone need not trace the entire sweep.
+        const path=begin>.106 && end>.09 && startEdge>.15 && endEdge>.11 &&
+          (dist>.49 && shift>=24 && fastCount>=2 && shift>.50*travel ||
+           dist>.56 && steps>=3 && center>=1 && (fastCount>=2 && large>=2 || large>=3&&elapsed<420));
+        const flow=shift>=48 && shift>travel*.72 && fastCount>=3 &&
+          hi-lo>.21 && lo<.455 && hi>.545 &&
+          (side*dir>1.05*vertical||fastest>=12&&elapsed<420||shift>52&&span<1.1);
+        // Fast strokes may jump a band between two camera frames.
+        const fast=dist>.53 && startEdge>.32 && endEdge>.32 &&
+          elapsed<=320 && large>=3 && span<1 && (dist>.6 || shift>=8 || fastest>=12);
+        if(central || edgeRun || flow || path || fast){
+          this.pause(now);
+          return {phase:'hold',toggle:true,direction:dir};
         }
-        const r=d[peak]/3-.3;
-        if(len<4*minRadius**2 || len>n*.49 || r>unit*.345 || r<minRadius-.5 || strong<len*.14) continue;
-        // Average the thick core instead of picking the first pixel of a
-        // plateau, which can be a knuckle or the side of the wrist.
-        let sx=0,sy=0,total=0;
-        const cut=.8*d[peak];
-        for(let k=0;k<len;k++){
-          const p=queue[k];
-          if(d[p]<cut) continue;
-          const dx=p%w-peak%w,dy=(p/w|0)-(peak/w|0);
-          if(dx*dx+dy*dy>2.25*r*r) continue;
-          const weight=d[p]-cut;
-          sx+=dx*weight;sy+=dy*weight;total+=weight;
-        }
-        const px=peak%w+sx/total,py=(peak/w|0)+sy/total;
-        const x=(px+.5)/w,y=(py+.5)/h;
-        const close=recent ? clamp(1-Math.hypot(x-this.x,y-this.y)/.36) : 0;
-        const shape=inspectHand(labels,id,w,h,px,py,r,this.ring,data);
-        const {fingers,arm,strongest}=shape;
-        const open=fingers>=3 && (strongest>=1.85 || fingers>=4 || r<8.5);
-        const side=(left<=2 || right>=w-3) && right-left>1.92*r;
-        const wrist=side || bottom>=h-3 || (arm && Math.max(bottom-py,right-px,px-left)>3.16*r);
-        const central=Math.abs(x-.5)<.275 && y<.66;
-        if(!close && central && !open && !wrist) continue;
-        if(!close && !open && !wrist && prevSkin>len*.7) continue;
-        const unsure=!open && shape.pair;
-        const pose=open ? 'open' : unsure ? null : 'fist';
-        const openness=open ? .95 : unsure ? .46 : .04;
-        const confidence=clamp(.29+.28*clamp((r-minRadius)/6)+.22*open+.21*wrist+
-            .31*close+.1*strong/len-.2*prevSkin/len);
-        const score=confidence+.6*close+.15*Math.min(r/16,1);
-        if(confidence>=.36 && (!best || score>best.score))
-          best={x,y,openness,radius:r/unit,confidence,score,pose};
       }
-      this.confirm(best?.pose||null,now);
-      if(best){
-        if(!recent) this.hit=0;
-        const dt=Math.max(8,now-this.last);
-        const a=recent?1-Math.exp(-dt/68):1;
-        this.x+=a*(best.x-this.x);
-        this.y+=a*(best.y-this.y);
-        this.radius+=a*(best.radius-this.radius);
-        this.openness+=a*(best.openness-this.openness);
-        this.confidence=best.confidence;
-        this.last=now;this.hit++;this.locked=this.hit>=2;
-      }else if(now-this.last>165){
-        this.locked=false;
-        this.hit=this.confidence=0;
-      }
-      return this.result();
+      if(progress>.20)return {phase:'moving',direction,progress:Math.min(.97,progress)};
+      return {phase:'ready'};
     }
   }
   window.HandTracker=HandTracker;
