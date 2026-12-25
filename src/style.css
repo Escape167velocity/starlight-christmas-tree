@@ -145,3 +145,4 @@ dialog:not([open]){display:none}
  .actions{bottom:12.6%}
  .lettering{top:16.7%}
 }
+#cardLink{display:block;color:var(--gold);margin-top:14px;font-size:15px;text-decoration:underline;text-underline-offset:4px}

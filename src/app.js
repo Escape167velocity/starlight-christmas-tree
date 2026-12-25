@@ -213,7 +213,9 @@ layout();updatePalette(0);requestAnimationFrame(frame);
 if (/^https?:$/.test(location.protocol)) {
   const original = $('link').value;
   const current = (location.origin + location.pathname).replace(/index\.html$/i,'');
-  if(current !== original) {
+  if(current === original) {
+    $('cardLink').hidden=false;
+  } else {
     $('link').value=current;
     $('qr').hidden=true;
     $('share').querySelector('p').textContent='复制链接，在微信中分享给朋友';

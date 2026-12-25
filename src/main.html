@@ -92,7 +92,7 @@
  <div class="privacy"><svg class="icon"><use href="#i-lock"/></svg>画面仅在本机实时处理，不保存、不上传。</div>
  <button id="understood" class="primary">知道了</button>
 </dialog>
-<dialog id="share" class="panel"><div class="bar"><h2>分享这棵圣诞树</h2><button id="closeShare" class="iconbtn" aria-label="关闭分享"><svg class="icon"><use href="#i-close"/></svg></button></div><img id="qr" alt="星愿圣诞体验二维码" src="%%CODE%%"><p>微信扫一扫或长按识别二维码</p><button id="copy" class="primary">复制分享链接</button><input id="link" aria-label="分享链接" readonly hidden value="%%URL%%"></dialog>
+<dialog id="share" class="panel"><div class="bar"><h2>分享这棵圣诞树</h2><button id="closeShare" class="iconbtn" aria-label="关闭分享"><svg class="icon"><use href="#i-close"/></svg></button></div><img id="qr" alt="星愿圣诞体验二维码" src="%%CODE%%"><p>微信扫一扫或长按识别二维码</p><button id="copy" class="primary">复制分享链接</button><a id="cardLink" href="./wechat.jpg" target="_blank" rel="noopener" hidden>打开微信贺卡</a><input id="link" aria-label="分享链接" readonly hidden value="%%URL%%"></dialog>
 <div id="preview" class="panel" hidden>
  <div class="view"><video id="feed" playsinline webkit-playsinline x5-playsinline muted autoplay></video><div id="ring" hidden></div></div>
  <div class="bar"><span id="camStatus">正在准备</span><button id="calib" aria-label="重新校准" title="放下手，重新校准" class="iconbtn"><svg class="icon"><use href="#i-reload"/></svg></button></div>

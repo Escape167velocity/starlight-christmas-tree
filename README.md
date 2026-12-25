@@ -4,6 +4,12 @@
 
 轻点画面让星光散开，再点一次聚成圣诞树。左右滑动或拖动可以旋转树身。也可以按空格切换聚散、按左右方向键旋转，或选择「播放演示」。
 
+## 微信分享
+
+[打开竖版贺卡](https://escape167velocity.github.io/starlight-christmas-tree/wechat.jpg)，将图片保存到手机后发给好友。长按图中的二维码即可进入互动页面。也可以通过网页右上角的分享按钮复制网址。
+
+<a href="docs/wechat.jpg"><img src="docs/wechat.jpg" alt="星愿圣诞微信贺卡" width="300"></a>
+
 ## 手势控制
 
 选择「开启手势控制」并允许浏览器访问摄像头。放下手约一秒，让相机拍到静止背景，然后在脸侧举起一只手。
@@ -32,4 +38,4 @@ node build.cjs --check
 
 第一条命令用合成画面测试手掌位置、张手与握拳、肤色和遮挡干扰。第二条生成单文件网页。第三条核验发布文件和源码一致。将改动和生成的 `docs/index.html` 一起提交并推送到主分支。GitHub Pages 发布 `main` 分支的 `/docs` 目录。
 
-分享地址保存在 `src/site.json`，对应二维码是 `src/share-qr.png`。更换域名时请同时更新这两个文件，重新生成网页并扫码验证。
+分享地址保存在 `src/site.json`，对应二维码是 `src/share-qr.png`。更换域名时请同时更新地址、二维码和带码贺卡 `docs/wechat.jpg`，重新生成网页并扫码验证。
