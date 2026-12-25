@@ -99,6 +99,11 @@ $('demo').onclick=()=>demo(!auto);
 function manual(){
   if(auto){demo(false);goal=scatter<.5?1:0;return}
   goal=goal===0?1:0;
+  if(camState===2) {
+    // Let a tap override the current pose until the user changes gesture.
+    manualPose=lastPose;
+    cameraScatter=false;
+  }
 }
 stage.onpointerdown=e=>{
   if(moving||e.button!==0)return;
@@ -129,20 +134,42 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){turn+=e.key==='ArrowLeft'?-.23:.23}
 });
 const tracker=new HandTracker(),video=$('feed');
-let camState=0,req=0,stream=null,was=0,lastScan=0,lastHand=0,handTurn=0;
+let camState=0,req=0,stream=null,was=0,lastScan=0,handTurn=0;
+let lastPose=null,manualPose=null,lastPoseAt=0,cameraScatter=false;
+let lastVideoTime=-1,feedAspect=0;
+// A live video clock can advance even if the camera has stopped delivering frames.
+let frameWatch=null,frameSerial=0,scannedSerial=0;
+function watchFrames(id){
+  if(!video.requestVideoFrameCallback)return;
+  const arrived=()=>{
+    if(req!==id || camState!==2)return;
+    frameSerial++;
+    frameWatch=video.requestVideoFrameCallback(arrived);
+  };
+  frameWatch=video.requestVideoFrameCallback(arrived);
+}
+function clearGesture(){
+  lastPose=manualPose=null;
+  lastPoseAt=-Infinity;
+  cameraScatter=false;
+  handTurn=aimX=aimY=0;
+}
 function camLabel(txt,icon='camera'){
   ico('camera',icon);$('camera').querySelector('span').textContent=txt;
 }
 function stopCamera(){
   req++;camState=0;
+  if(frameWatch!==null)video.cancelVideoFrameCallback?.(frameWatch);
+  frameWatch=null;frameSerial=scannedSerial=0;
   if(stream)stream.getTracks().forEach(t=>t.stop());
   stream=null;video.srcObject=null;$('preview').hidden=true;$('ring').hidden=true;
-  goal=0;aimX=aimY=handTurn=0;camLabel('开启手势控制');$('notice').hidden=true;
+  clearGesture();tracker.clear();goal=0;camLabel('开启手势控制');$('notice').hidden=true;
   $('subtitle').textContent='挥动手掌，让星光汇成圣诞树';
 }
 function resetCam(){
   tracker.reset();$('ring').hidden=true;$('camStatus').textContent='请先放下手';handTurn=0;
-  goal=0;lastHand=0;aimX=aimY=0;
+  goal=0;clearGesture();
+  lastVideoTime=-1;lastScan=performance.now();resizePreview();
 }
 $('calib').onclick=resetCam;
 async function camera(){
@@ -159,7 +186,7 @@ async function camera(){
     src.getVideoTracks()[0].onended=()=>{if(req===id){stopCamera();notify('摄像头已断开，你仍可以点按或拖动。')}};
     video.srcObject=src;await video.play();
     if(req!==id)return;
-    $('preview').hidden=false;camLabel('关闭手势控制','close');camState=2;resetCam();
+    $('preview').hidden=false;camLabel('关闭手势控制','close');camState=2;resetCam();watchFrames(id);
     $('subtitle').textContent='张手散开 · 握拳成树 · 左右移动旋转';
   }catch(err){
     if(req!==id)return;
@@ -171,25 +198,69 @@ async function camera(){
 }
 $('camera').onclick=camera;
 window.addEventListener('pagehide',stopCamera);
+function resizePreview(){
+  if(!video.videoWidth || !video.videoHeight)return;
+  const ratio=video.videoWidth/video.videoHeight;
+  if(ratio!==feedAspect){
+    feedAspect=ratio;
+    $('preview').style.setProperty('--feed-ratio',String(ratio));
+  }
+}
+
 function scan(now){
-  if(camState!==2||now-lastScan<40||video.readyState<2)return;
+  if(camState!==2)return;
+  // If the hand leaves, the silhouette is ambiguous or the camera stalls,
+  // an old "open" command must not leave the tree scattered indefinitely.
+  if(lastPose && now-lastPoseAt>320){
+    if(cameraScatter)goal=0;
+    clearGesture();
+  }
+  if(now-lastScan<40)return;
+  const ring=$('ring'), status=$('camStatus');
+  const repeated=frameSerial>0 ? frameSerial===scannedSerial :
+    video.currentTime>0 && video.currentTime===lastVideoTime;
+  if(video.readyState<2 || video.paused || repeated){
+    if(now-lastScan>380){
+      clearGesture();
+      ring.hidden=true;
+      if(status.textContent!=='等待画面')status.textContent='等待画面';
+    }
+    return;
+  }
   lastScan=now;
-  const info=tracker.update(video,now),ring=$('ring');
+  scannedSerial=frameSerial;
+  lastVideoTime=video.currentTime;
+  resizePreview();
+  const info=tracker.update(video,now);
   let text=info.calibrating?'请先放下手':'请在脸侧举手';
   ring.hidden=!info.detected;
   if(info.detected){
-    lastHand=now;
-    if(info.openness>.61)goal=1;else if(info.openness<.34)goal=0;
+    const pose=info.gesture;
     const x=1-info.x;
     const d=x-.5;
     handTurn=Math.sign(d)*Math.max(Math.abs(d)-.12,0)*5.7;
     aimX=d*1.2;aimY=(info.y-.5)*.74;
     ring.style.left=x*100+'%';ring.style.top=info.y*100+'%';
-    ring.style.width=clamp(info.radius*165,8,54)+'%';
-    text=goal?'张手 · 散开':'握拳 · 成树';
-  }else if(now-lastHand>280){handTurn=0;aimX=aimY=0}
-  if($('camStatus').textContent!==text)$('camStatus').textContent=text;
+    ring.style.width=clamp(200*info.radius/Math.max(1,feedAspect),7,72)+'%';
+    ring.dataset.state=pose||'pending';
+    if(pose){
+      lastPose=pose;lastPoseAt=now;
+      if(pose!==manualPose)manualPose=null;
+      if(!manualPose){
+        cameraScatter=pose==='open';
+        goal=cameraScatter?1:0;
+      }
+      text=manualPose ? (goal?'点按 · 散开':'点按 · 成树') :
+        (pose==='open'?'张手 · 散开':'握拳 · 成树');
+    }else{
+      text='确认手势中';
+    }
+  }else{
+    handTurn=aimX=aimY=0;
+  }
+  if(status.textContent!==text)status.textContent=text;
 }
+
 function frame(now){
   const dt=was?clamp((now-was)/1000,0,.1):.016;
   was=now;clock+=dt;
@@ -202,7 +273,8 @@ function frame(now){
   if(!moving)turn+=dt*(handTurn+rate*.107);
   const k=1-Math.exp(-dt*5);
   dx+=(aimX-dx)*k;dy+=(aimY-dy)*k;zoom+=(size-zoom)*k;
-  scatter+=(goal-scatter)*(1-Math.exp(-dt*(goal?1.65:1.97)));
+  const response=camState===2 ? (goal?3.15:4.7) : (goal?1.65:1.97);
+  scatter+=(goal-scatter)*(1-Math.exp(-dt*response));
   const t=reduced&&!auto?clock*.22:clock;
   particles.draw(L,t,turn,scatter,dx,dy,zoom);
   scenery(ctx,L,A,t,scatter,dx,zoom,snow);

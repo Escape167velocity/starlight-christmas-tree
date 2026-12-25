@@ -87,7 +87,7 @@
    <div><svg class="icon"><use href="#i-fist"/></svg><b>握紧拳头</b><span>粒子成树</span></div>
    <div><svg class="icon"><use href="#i-move"/></svg><b>左右移动</b><span>旋转树身</span></div>
  </div>
- <p>请让手掌与背景有明显色差，尽量避开脸部。若跟踪不稳，放下手后点击预览框内的重新校准按钮。</p>
+ <p>请让指尖和手腕都在画面内，张手时把手指分开。虚线圈表示正在确认手势。跟踪不稳时，放下手，点预览框内的重新校准按钮。</p>
  <div class="keys">也可以点按画面或按空格切换聚散，左右拖动或按方向键旋转。</div>
  <div class="privacy"><svg class="icon"><use href="#i-lock"/></svg>画面仅在本机实时处理，不保存、不上传。</div>
  <button id="understood" class="primary">知道了</button>
@@ -95,7 +95,7 @@
 <dialog id="share" class="panel"><div class="bar"><h2>分享这棵圣诞树</h2><button id="closeShare" class="iconbtn" aria-label="关闭分享"><svg class="icon"><use href="#i-close"/></svg></button></div><img id="qr" alt="星愿圣诞体验二维码" src="%%CODE%%"><p>微信扫一扫或长按识别二维码</p><button id="copy" class="primary">复制分享链接</button><a id="cardLink" href="./wechat.jpg" target="_blank" rel="noopener" hidden>打开微信贺卡</a><input id="link" aria-label="分享链接" readonly hidden value="%%URL%%"></dialog>
 <div id="preview" class="panel" hidden>
  <div class="view"><video id="feed" playsinline webkit-playsinline x5-playsinline muted autoplay></video><div id="ring" hidden></div></div>
- <div class="bar"><span id="camStatus">正在准备</span><button id="calib" aria-label="重新校准" title="放下手，重新校准" class="iconbtn"><svg class="icon"><use href="#i-reload"/></svg></button></div>
+ <div class="bar"><span id="camStatus" role="status">正在准备</span><button id="calib" aria-label="重新校准" title="放下手，重新校准" class="iconbtn"><svg class="icon"><use href="#i-reload"/></svg></button></div>
 </div>
 <div id="notice" class="panel" role="status" hidden><span></span><button id="dismiss" aria-label="关闭提示" class="iconbtn"><svg class="icon"><use href="#i-close"/></svg></button></div>
 <script>

@@ -1,6 +1,6 @@
 // Synthetic frames for camera-independent integration tests.
 // In the browser: drawSyntheticHand({hand:'none'|'open'|'fist'}, canvas).
-// In Node: node work/test-hand.cjs
+// In Node: node tests/hand.cjs
 (() => {
 const W=202,H=152;
 function drawSyntheticHand({x=53,y=78,r=15,hand='open',skin=[204,131,99],bg=[178,190,206],faceX=109,forearm=true}={},canvas){
